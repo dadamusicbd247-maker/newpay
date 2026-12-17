@@ -5,3 +5,7 @@ dist/
 .env.local
 *.log
 .local-services/
+apps/android-sms-app/local.properties
+apps/android-sms-app/.gradle/
+apps/android-sms-app/build/
+apps/android-sms-app/app/build/

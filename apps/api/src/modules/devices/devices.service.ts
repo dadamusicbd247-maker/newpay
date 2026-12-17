@@ -19,7 +19,7 @@ export class DevicesService {
   async createDevice(userId: string, userEmail: string, name: string) {
     const deviceKey = 'dev_' + crypto.randomBytes(16).toString('hex');
     return this.prisma.device.create({
-      data: { userId, userEmail, name, deviceKey },
+      data: { userId, userEmail: userEmail.trim().toLowerCase(), name: name.trim(), deviceKey },
     });
   }
 
@@ -30,33 +30,33 @@ export class DevicesService {
     return { deleted: true };
   }
 
-  /** Legacy-compatible Android app handshake: POST /api/device-connect */
-  async connectDevice(userEmail: string, deviceKey: string, deviceIp: string) {
-    if (!userEmail || !deviceKey || !deviceIp) {
-      return { status: '0', message: 'Failed to connect with the server' };
+  /** Hassle-free Android app handshake: only Merchant Email + Device Key required */
+  async connectDevice(userEmail: string, deviceKey: string, deviceIp?: string) {
+    const cleanEmail = String(userEmail || '').trim().toLowerCase();
+    const cleanKey = String(deviceKey || '').trim();
+    if (!cleanEmail || !cleanKey) {
+      return { status: '0', message: 'Merchant Email and Device Key are required' };
     }
+
     const device = await this.prisma.device.findFirst({
-      where: { userEmail: userEmail.toLowerCase(), deviceKey, status: 'ACTIVE' },
+      where: {
+        deviceKey: cleanKey,
+        status: 'ACTIVE',
+        userEmail: { equals: cleanEmail, mode: 'insensitive' },
+      },
     });
     if (!device) {
-      return { status: '0', message: 'Failed to connect with the server' };
+      return { status: '0', message: 'Invalid Merchant Email or Device Key' };
     }
 
-    const activePlan = await this.prisma.userPlan.findFirst({
-      where: { userId: device.userId, isActive: true, expiresAt: { gt: new Date() } },
+    await this.prisma.device.update({
+      where: { id: device.id },
+      data: {
+        ...(deviceIp ? { deviceIp } : {}),
+        lastSeenAt: new Date(),
+      },
     });
-    if (!activePlan) {
-      return { status: '2', message: 'Your key is expired' };
-    }
-
-    if (!device.deviceIp || device.deviceIp === deviceIp) {
-      await this.prisma.device.update({
-        where: { id: device.id },
-        data: { deviceIp, lastSeenAt: new Date() },
-      });
-      return { status: '1', message: device.userId };
-    }
-    return { status: '3', message: 'Already connected with a different device' };
+    return { status: '1', message: device.userId };
   }
 
   /** Legacy-compatible Android SMS ingest: POST /api/add-data */

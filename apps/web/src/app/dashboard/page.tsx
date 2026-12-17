@@ -21,6 +21,7 @@ export default function MerchantDashboardPage() {
 
   // Quick Forms
   const [brandForm, setBrandForm] = useState({ name: '', domain: '' });
+  const [walletForm, setWalletForm] = useState({ brandId: '', gatewayCode: 'bkash', category: 'mobile', accountType: 'personal', accountValue: '', instructions: '' });
   const [deviceName, setDeviceName] = useState('');
   const [smsForm, setSmsForm] = useState({ address: 'bKash', message: 'You have received Tk 500.00 from 01712345678. TrxID DEMO998877 at 18/12/2026.' });
   const [testPayUrl, setTestPayUrl] = useState('');
@@ -89,6 +90,27 @@ export default function MerchantDashboardPage() {
     await apiFetch('/merchant/brands', { method: 'POST', authRole: 'merchant', body: JSON.stringify(brandForm) });
     setBrandForm({ name: '', domain: '' });
     setNotice('Brand created!');
+    loadAll();
+  }
+
+  async function handleSaveWallet(e: React.FormEvent) {
+    e.preventDefault();
+    const targetBrandId = walletForm.brandId || brands[0]?.id;
+    if (!targetBrandId) return setNotice('Create a brand first!');
+    await apiFetch(`/merchant/brands/${targetBrandId}/wallets`, {
+      method: 'POST',
+      authRole: 'merchant',
+      body: JSON.stringify({
+        gatewayCode: walletForm.gatewayCode,
+        category: walletForm.gatewayCode === 'bank' ? 'bank' : 'mobile',
+        accountType: walletForm.gatewayCode === 'bank' ? 'bank' : walletForm.accountType,
+        accountValue: walletForm.accountValue,
+        instructions: walletForm.instructions || undefined,
+        isActive: true,
+      }),
+    });
+    setWalletForm({ ...walletForm, accountValue: '', instructions: '' });
+    setNotice('Wallet number saved!');
     loadAll();
   }
 
@@ -239,14 +261,42 @@ export default function MerchantDashboardPage() {
 
         {tab === 'brands' && (
           <div className="grid gap-5 lg:grid-cols-3">
-            <form onSubmit={handleCreateBrand} className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 h-fit">
-              <h3 className="flex items-center gap-2 text-sm font-bold"><Store className="h-4 w-4 text-blue-600" /> Add New Brand</h3>
-              <input required placeholder="Brand Name" value={brandForm.name} onChange={(e) => setBrandForm({ ...brandForm, name: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              <input required placeholder="Domain (e.g. myshop.com)" value={brandForm.domain} onChange={(e) => setBrandForm({ ...brandForm, domain: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              <button className="w-full inline-flex justify-center items-center gap-1.5 rounded-xl bg-slate-900 py-2.5 text-sm font-bold text-white">
-                <Plus className="h-4 w-4" /> Create Brand
-              </button>
-            </form>
+            <div className="space-y-4 h-fit">
+              <form onSubmit={handleCreateBrand} className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
+                <h3 className="flex items-center gap-2 text-sm font-bold"><Store className="h-4 w-4 text-blue-600" /> Add New Brand</h3>
+                <input required placeholder="Brand Name" value={brandForm.name} onChange={(e) => setBrandForm({ ...brandForm, name: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                <input required placeholder="Domain (e.g. akspin.com)" value={brandForm.domain} onChange={(e) => setBrandForm({ ...brandForm, domain: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                <button className="w-full inline-flex justify-center items-center gap-1.5 rounded-xl bg-slate-900 py-2.5 text-sm font-bold text-white">
+                  <Plus className="h-4 w-4" /> Create Brand
+                </button>
+              </form>
+
+              <form onSubmit={handleSaveWallet} className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
+                <h3 className="flex items-center gap-2 text-sm font-bold"><Wallet className="h-4 w-4 text-emerald-600" /> Add / Update Payment Number</h3>
+                <select value={walletForm.brandId || brands[0]?.id || ''} onChange={(e) => setWalletForm({ ...walletForm, brandId: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                  {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={walletForm.gatewayCode} onChange={(e) => setWalletForm({ ...walletForm, gatewayCode: e.target.value })} className="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    <option value="bkash">bKash</option>
+                    <option value="nagad">Nagad</option>
+                    <option value="rocket">Rocket</option>
+                    <option value="upay">Upay</option>
+                    <option value="bank">Bank</option>
+                  </select>
+                  <select value={walletForm.accountType} onChange={(e) => setWalletForm({ ...walletForm, accountType: e.target.value })} className="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    <option value="personal">Personal</option>
+                    <option value="agent">Agent</option>
+                    <option value="merchant">Merchant</option>
+                  </select>
+                </div>
+                <input required placeholder="Phone / Bank Account (e.g. 017XXXXXXXX)" value={walletForm.accountValue} onChange={(e) => setWalletForm({ ...walletForm, accountValue: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                <input placeholder="Note (e.g. Send Money করুন)" value={walletForm.instructions} onChange={(e) => setWalletForm({ ...walletForm, instructions: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+                <button className="w-full rounded-xl bg-emerald-600 py-2.5 text-sm font-bold text-white hover:bg-emerald-700">
+                  Save Wallet Number
+                </button>
+              </form>
+            </div>
             <div className="lg:col-span-2 space-y-3">
               {brands.map((b) => (
                 <div key={b.id} className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -288,12 +338,19 @@ export default function MerchantDashboardPage() {
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2.5">
                 <h4 className="text-xs font-bold uppercase text-slate-500">Connected Devices</h4>
                 {devices.map((d) => (
-                  <div key={d.id} className="flex items-center justify-between rounded-xl bg-slate-50 p-3 text-xs">
+                  <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-xs">
                     <div>
                       <div className="font-bold text-slate-900">{d.name}</div>
-                      <div className="font-mono text-slate-500">{d.deviceKey}</div>
+                      <div className="font-mono text-slate-600">{d.deviceKey}</div>
+                      <div className="text-[11px] text-slate-400">Email: {d.userEmail}</div>
                     </div>
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-700">{d.status}</span>
+                    <button
+                      type="button"
+                      onClick={() => copy(d.deviceKey, d.id)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 font-bold text-white hover:bg-slate-800"
+                    >
+                      {copiedId === d.id ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />} Copy Key
+                    </button>
                   </div>
                 ))}
               </div>
