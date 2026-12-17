@@ -328,6 +328,19 @@ export default function MerchantDashboardPage() {
         {tab === 'devices' && (
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-200 bg-cyan-50/70 p-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">BijliPay Android SMS App</h3>
+                  <p className="text-xs text-slate-600">Download & install on your Android phone for automatic bKash/Nagad/Rocket SMS sync.</p>
+                </div>
+                <a
+                  href="/bijlipay-sms.apk"
+                  download="bijlipay-sms.apk"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                >
+                  <Smartphone className="h-3.5 w-3.5" /> Download APK
+                </a>
+              </div>
               <form onSubmit={handleAddDevice} className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
                 <h3 className="flex items-center gap-2 text-sm font-bold"><Smartphone className="h-4 w-4 text-blue-600" /> Register Android SMS Device</h3>
                 <div className="flex gap-2">
