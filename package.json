@@ -1,0 +1,22 @@
+{
+  "name": "sorolpay-v2",
+  "version": "2.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=@sorolpay/api run start:dev",
+    "dev:web": "npm --workspace=@sorolpay/web run dev",
+    "build:shared": "npm --workspace=@sorolpay/shared run build",
+    "build:api": "npm --workspace=@sorolpay/api run build",
+    "build:web": "npm --workspace=@sorolpay/web run build",
+    "build": "npm run build:shared && npm run build:api && npm run build:web",
+    "prisma:generate": "npm --workspace=@sorolpay/api run prisma:generate",
+    "prisma:push": "npm --workspace=@sorolpay/api run prisma:push",
+    "prisma:seed": "npm --workspace=@sorolpay/api run prisma:seed",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  }
+}

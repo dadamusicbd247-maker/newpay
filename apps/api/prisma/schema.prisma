@@ -1,0 +1,470 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum PaymentSessionStatus {
+  INITIATED
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+  EXPIRED
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum SmsStatus {
+  UNMATCHED
+  MATCHED
+  EXPIRED
+}
+
+enum WebhookStatus {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
+enum TicketStatus {
+  PENDING
+  ANSWERED
+  CLOSED
+}
+
+enum KycStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  permissions Json     @default("{}")
+  isSuper     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  staffs      Staff[]
+}
+
+model Staff {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  firstName    String
+  lastName     String
+  passwordHash String
+  avatar       String?
+  status       AccountStatus @default(ACTIVE)
+  roleId       String
+  role         Role          @relation(fields: [roleId], references: [id])
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  activityLogs ActivityLog[]
+}
+
+model User {
+  id               String        @id @default(cuid())
+  email            String        @unique
+  firstName        String
+  lastName         String
+  phone            String?
+  passwordHash     String
+  balance          Decimal       @default(0) @db.Decimal(15, 2)
+  referralCode     String        @unique
+  referredById     String?
+  referredBy       User?         @relation("UserReferrals", fields: [referredById], references: [id])
+  referrals        User[]        @relation("UserReferrals")
+  referralBalance  Decimal       @default(0) @db.Decimal(15, 2)
+  timezone         String        @default("Asia/Dhaka")
+  twoFactorEnabled Boolean       @default(false)
+  kycVerified      Boolean       @default(false)
+  avatar           String?
+  status           AccountStatus @default(ACTIVE)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  brands          Brand[]
+  walletSettings  UserWalletSetting[]
+  devices         Device[]
+  smsLogs         SmsLog[]
+  paymentSessions PaymentSession[]
+  transactions    Transaction[]
+  bankProofs      BankProof[]
+  invoices        Invoice[]
+  userPlans       UserPlan[]
+  walletLedger    WalletLedger[]
+  tickets         Ticket[]
+  kycSubmissions  KycSubmission[]
+  notifications   Notification[]
+  activityLogs    ActivityLog[]
+}
+
+model Plan {
+  id            String     @id @default(cuid())
+  slug          String     @unique
+  name          String
+  description   String?
+  price         Decimal    @db.Decimal(15, 2)
+  finalPrice    Decimal    @db.Decimal(15, 2)
+  durationDays  Int        @default(30)
+  maxBrands     Int        @default(1)
+  maxDevices    Int        @default(1)
+  maxTxPerMonth Int        @default(1000)
+  sortOrder     Int        @default(1)
+  isActive      Boolean    @default(true)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  userPlans     UserPlan[]
+}
+
+model UserPlan {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId      String
+  plan        Plan     @relation(fields: [planId], references: [id])
+  pricePaid   Decimal  @db.Decimal(15, 2)
+  maxBrands   Int
+  maxDevices  Int
+  maxTx       Int
+  expiresAt   DateTime
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, isActive])
+}
+
+model Coupon {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  discountPct Decimal?  @db.Decimal(5, 2)
+  flatAmount  Decimal?  @db.Decimal(15, 2)
+  maxUses     Int       @default(100)
+  usedCount   Int       @default(0)
+  description String?
+  isActive    Boolean   @default(true)
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model PaymentGateway {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  category    String // mobile | bank | crypto | international
+  accentColor String   @default("#2563EB")
+  logoUrl     String?
+  sortOrder   Int      @default(1)
+  isActive    Boolean  @default(true)
+  config      Json     @default("{}")
+  createdAt   DateTime @default(now())
+}
+
+model Brand {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  domain    String
+  ip        String?
+  apiKey    String        @unique
+  logoUrl   String?
+  feeValue  Decimal       @default(0) @db.Decimal(10, 2)
+  feeType   String        @default("percent") // percent | flat
+  currency  String        @default("BDT")
+  meta      Json          @default("{}")
+  status    AccountStatus @default(ACTIVE)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  walletSettings  UserWalletSetting[]
+  paymentSessions PaymentSession[]
+  transactions    Transaction[]
+  bankProofs      BankProof[]
+  invoices        Invoice[]
+
+  @@index([userId])
+}
+
+model UserWalletSetting {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brandId      String
+  brand        Brand    @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  gatewayCode  String // bkash, nagad, rocket, upay, bank, binance
+  category     String // mobile | bank | crypto
+  accountType  String   @default("personal") // personal | agent | merchant | bank | api
+  accountValue String // phone number / bank account / API ID
+  instructions String?
+  params       Json     @default("{}")
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([brandId, gatewayCode, accountType])
+  @@index([userId, brandId])
+}
+
+model Device {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  userEmail  String
+  deviceKey  String        @unique
+  deviceIp   String?
+  lastSeenAt DateTime?
+  status     AccountStatus @default(ACTIVE)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@index([userId])
+}
+
+model SmsLog {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  address        String
+  rawMessage     String
+  detectedMethod String?
+  parsedTrxId    String?
+  parsedAmount   Decimal?  @db.Decimal(15, 2)
+  senderNumber   String?
+  status         SmsStatus @default(UNMATCHED)
+  matchedTxId    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([userId, status, parsedTrxId])
+  @@index([userId, createdAt])
+}
+
+model PaymentSession {
+  id            String               @id @default(cuid())
+  transactionId String               @unique
+  userId        String
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brandId       String
+  brand         Brand                @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  customerName  String
+  customerEmail String
+  amount        Decimal              @db.Decimal(15, 2)
+  feeAmount     Decimal              @default(0) @db.Decimal(15, 2)
+  totalAmount   Decimal              @db.Decimal(15, 2)
+  currency      String               @default("BDT")
+  successUrl    String
+  cancelUrl     String
+  webhookUrl    String?
+  returnType    String               @default("GET")
+  metadata      Json                 @default("{}")
+  status        PaymentSessionStatus @default(INITIATED)
+  expiresAt     DateTime
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  transaction       Transaction?
+  bankProofs        BankProof[]
+  webhookDeliveries WebhookDelivery[]
+
+  @@index([userId, status])
+  @@index([brandId, createdAt])
+}
+
+model Transaction {
+  id            String            @id @default(cuid())
+  sessionId     String            @unique
+  session       PaymentSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brandId       String
+  brand         Brand             @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  transactionId String            @unique
+  gatewayCode   String
+  externalTrxId String?
+  amount        Decimal           @db.Decimal(15, 2)
+  feeAmount     Decimal           @default(0) @db.Decimal(15, 2)
+  currency      String            @default("BDT")
+  message       String?
+  status        TransactionStatus @default(PENDING)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@unique([userId, gatewayCode, externalTrxId])
+  @@index([userId, status, createdAt])
+}
+
+model BankProof {
+  id          String            @id @default(cuid())
+  sessionId   String
+  session     PaymentSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brandId     String
+  brand       Brand             @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  gatewayCode String
+  referenceNo String
+  proofUrl    String?
+  status      TransactionStatus @default(PENDING)
+  reviewedAt  DateTime?
+  createdAt   DateTime          @default(now())
+
+  @@index([userId, status])
+}
+
+model WebhookDelivery {
+  id             String         @id @default(cuid())
+  sessionId      String
+  session        PaymentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  url            String
+  event          String
+  payload        Json
+  attempts       Int            @default(0)
+  lastHttpStatus Int?
+  lastError      String?
+  status         WebhookStatus  @default(PENDING)
+  deliveredAt    DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([sessionId, status])
+}
+
+model Invoice {
+  id             String            @id @default(cuid())
+  slug           String            @unique
+  userId         String
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brandId        String
+  brand          Brand             @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  customerName   String
+  customerEmail  String
+  customerPhone  String?
+  customerAddr   String?
+  description    String?
+  amount         Decimal           @db.Decimal(15, 2)
+  currency       String            @default("BDT")
+  transactionId  String?
+  payStatus      TransactionStatus @default(PENDING)
+  isActive       Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([userId])
+}
+
+model WalletLedger {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          String // deposit | plan_purchase | affiliate | adjustment
+  transactionId String?
+  amount        Decimal  @db.Decimal(15, 2)
+  currency      String   @default("BDT")
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Ticket {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject     String
+  description String
+  status      TicketStatus    @default(PENDING)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  messages    TicketMessage[]
+}
+
+model TicketMessage {
+  id        String   @id @default(cuid())
+  ticketId  String
+  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author    String
+  isStaff   Boolean  @default(false)
+  message   String
+  createdAt DateTime @default(now())
+}
+
+model KycSubmission {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentType String
+  documentNo   String
+  files        Json      @default("[]")
+  note         String?
+  status       KycStatus @default(PENDING)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+model Blog {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  title       String
+  thumbnail   String?
+  description String
+  isPublished Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Faq {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String
+  sortOrder Int      @default(1)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isAdmin   Boolean  @default(false)
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  staffId   String?
+  staff     Staff?   @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  ip        String?
+  activity  String
+  createdAt DateTime @default(now())
+}
+
+model SystemOption {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
