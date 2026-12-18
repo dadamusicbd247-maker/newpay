@@ -22,29 +22,35 @@ export class SmsProcessor extends WorkerHost {
     const { userId, address, rawMessage } = job.data;
     const parsed = parseMfsSms(address, rawMessage);
 
-    // Deduplicate by parsedTrxId for this merchant if present
-    if (parsed.trxId) {
-      const exists = await this.prisma.smsLog.findFirst({
-        where: { userId, parsedTrxId: parsed.trxId },
-      });
-      if (exists) {
-        this.logger.debug(`Duplicate SMS TrxID ${parsed.trxId} ignored for user ${userId}`);
-        return;
-      }
+    // Double-check 5-layer anti-fake-SMS rules inside worker
+    if (!parsed.isOfficialSender || !parsed.isIncomingCredit || !parsed.trxId || parsed.amount === null || parsed.amount <= 0) {
+      this.logger.warn(
+        `Rejected non-deposit or unofficial SMS for user ${userId} (addr=${address}, official=${parsed.isOfficialSender}, incoming=${parsed.isIncomingCredit}, trx=${parsed.trxId})`,
+      );
+      return;
+    }
+
+    // Deduplicate by parsedTrxId + method for this merchant
+    const exists = await this.prisma.smsLog.findFirst({
+      where: { userId, parsedTrxId: parsed.trxId, detectedMethod: parsed.detectedMethod },
+    });
+    if (exists) {
+      this.logger.debug(`Duplicate SMS TrxID ${parsed.trxId} ignored for user ${userId}`);
+      return;
     }
 
     await this.prisma.smsLog.create({
       data: {
         userId,
-        address,
-        rawMessage,
+        address: address.trim(),
+        rawMessage: rawMessage.trim(),
         detectedMethod: parsed.detectedMethod,
         parsedTrxId: parsed.trxId,
-        parsedAmount: parsed.amount !== null ? parsed.amount : undefined,
+        parsedAmount: parsed.amount,
         senderNumber: parsed.senderNumber,
         status: 'UNMATCHED',
       },
     });
-    this.logger.log(`Ingested SMS for user ${userId} (method=${parsed.detectedMethod}, trx=${parsed.trxId}, amt=${parsed.amount})`);
+    this.logger.log(`Ingested verified SMS for user ${userId} (method=${parsed.detectedMethod}, trx=${parsed.trxId}, amt=${parsed.amount})`);
   }
 }

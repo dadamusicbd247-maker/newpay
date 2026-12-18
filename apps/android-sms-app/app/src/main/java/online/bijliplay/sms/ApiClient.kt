@@ -97,7 +97,13 @@ object ApiClient {
         var last = ApiResponse(false, "0", "NOT_SENT", "Not sent")
         for (attempt in 1..3) {
             last = postJson("/api/add-data", payload)
-            if (last.ok || last.code == "ADMIN_DISABLED" || last.code == "DEVICE_DELETED") return last
+            if (last.ok ||
+                last.code == "ADMIN_DISABLED" ||
+                last.code == "DEVICE_DELETED" ||
+                last.code == "UNOFFICIAL_SENDER" ||
+                last.code == "NOT_INCOMING_CREDIT" ||
+                last.code == "INVALID_MFS_SMS"
+            ) return last
             if (attempt < 3) {
                 try { Thread.sleep(attempt * 2000L) } catch (_: InterruptedException) {}
             }

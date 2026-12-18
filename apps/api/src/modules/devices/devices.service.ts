@@ -183,16 +183,27 @@ export class DevicesService {
     return { status: '1', code: 'DISCONNECTED', deviceName: device.name, message: 'Offline' };
   }
 
-  /** Legacy-compatible Android SMS ingest: POST /api/add-data */
+  /** Android SMS ingest: POST /api/add-data (5-Layer Anti-Fake-SMS Shield) */
   async ingestFromDevice(userEmail: string, deviceKey: string, deviceIp: string, address: string, message: string) {
     const conn = await this.connectDevice(userEmail, deviceKey, deviceIp);
     if (conn.status !== '1' || !message) {
       return { status: '0', code: conn.code || 'FAILED', message: conn.message || 'Failed to connect or invalid device' };
     }
 
+    const parsed = parseMfsSms(address, message);
+    if (!parsed.isOfficialSender) {
+      return { status: '0', code: 'UNOFFICIAL_SENDER', message: 'Rejected: Sender is not an official MFS Sender ID' };
+    }
+    if (!parsed.isIncomingCredit) {
+      return { status: '0', code: 'NOT_INCOMING_CREDIT', message: 'Ignored: Outgoing or non-deposit SMS' };
+    }
+    if (!parsed.trxId || parsed.amount === null || parsed.amount <= 0) {
+      return { status: '0', code: 'INVALID_MFS_SMS', message: 'Ignored: Missing valid TrxID or amount' };
+    }
+
     await this.smsQueue.add(
       'ingest-sms',
-      { userId: conn.message, address: address || 'unknown', rawMessage: message },
+      { userId: conn.message, address: address.trim(), rawMessage: message.trim() },
       { attempts: 3, backoff: { type: 'exponential', delay: 2000 }, removeOnComplete: true },
     );
 
@@ -203,14 +214,23 @@ export class DevicesService {
   async addManualSms(userId: string, address: string, message: string) {
     if (!message.trim()) throw new BadRequestException('Message is required');
     const parsed = parseMfsSms(address, message);
+    if (!parsed.isOfficialSender) {
+      throw new BadRequestException('Sender must be an official MFS Sender ID (e.g. bKash, NAGAD, 16216, upay)');
+    }
+    if (!parsed.isIncomingCredit) {
+      throw new BadRequestException('Only incoming deposit SMS messages are accepted');
+    }
+    if (!parsed.trxId || parsed.amount === null) {
+      throw new BadRequestException('SMS must contain a valid TrxID and Tk/BDT amount');
+    }
     return this.prisma.smsLog.create({
       data: {
         userId,
-        address: address || parsed.detectedMethod || 'manual',
+        address: address.trim(),
         rawMessage: message.trim(),
         detectedMethod: parsed.detectedMethod,
         parsedTrxId: parsed.trxId,
-        parsedAmount: parsed.amount !== null ? parsed.amount : undefined,
+        parsedAmount: parsed.amount,
         senderNumber: parsed.senderNumber,
         status: 'UNMATCHED',
       },

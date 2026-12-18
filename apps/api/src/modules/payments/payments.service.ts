@@ -3,6 +3,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import * as crypto from 'crypto';
+import { isIncomingCreditSms, isOfficialMfsSender } from '@sorolpay/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { BrandsService, ResolvedBrandAuth } from '../brands/brands.service';
 
@@ -393,16 +394,19 @@ export class PaymentsService {
     }
 
     const totalExpected = Number(session.totalAmount);
+    const expectedMethod = dto.gatewayCode.trim().toLowerCase();
     const matched = await this.prisma.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<Array<{ id: string; rawMessage: string; parsedAmount: any }>>`
-        SELECT id, "rawMessage", "parsedAmount"
+      const rows = await tx.$queryRaw<
+        Array<{ id: string; address: string; rawMessage: string; parsedAmount: any; detectedMethod: string | null }>
+      >`
+        SELECT id, address, "rawMessage", "parsedAmount", "detectedMethod"
         FROM "SmsLog"
         WHERE "userId" = ${session.userId}
           AND status = 'UNMATCHED'
-          AND (
-            UPPER(COALESCE("parsedTrxId", '')) = ${cleanTrx}
-            OR UPPER("rawMessage") LIKE ${'%' + cleanTrx + '%'}
-          )
+          AND UPPER(COALESCE("parsedTrxId", '')) = ${cleanTrx}
+          AND LOWER(COALESCE("detectedMethod", '')) = ${expectedMethod}
+          AND "parsedAmount" IS NOT NULL
+          AND "createdAt" >= NOW() - INTERVAL '12 hours'
         ORDER BY "createdAt" DESC
         LIMIT 1
         FOR UPDATE SKIP LOCKED
@@ -410,10 +414,17 @@ export class PaymentsService {
 
       const sms = rows[0];
       if (!sms) {
-        return { ok: false as const, reason: 'Transaction ID not found in received SMS yet. Please double-check or wait a few seconds.' };
+        return { ok: false as const, reason: 'Transaction ID not found in verified official SMS yet. Please double-check method & TrxID or wait a few seconds.' };
       }
 
-      if (sms.parsedAmount !== null && Math.abs(Number(sms.parsedAmount) - totalExpected) > 0.01) {
+      if (!isOfficialMfsSender(sms.address) || !isIncomingCreditSms(sms.rawMessage)) {
+        return {
+          ok: false as const,
+          reason: 'Rejected: SMS did not come from an official MFS deposit sender.',
+        };
+      }
+
+      if (sms.parsedAmount === null || Math.abs(Number(sms.parsedAmount) - totalExpected) > 0.01) {
         return {
           ok: false as const,
           reason: `Amount mismatch! Expected ${totalExpected} ${session.currency}, found ${Number(sms.parsedAmount)} in SMS.`,
