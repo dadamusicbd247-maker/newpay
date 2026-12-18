@@ -14,6 +14,7 @@ import {
   LogOut,
   Menu,
   Power,
+  RefreshCw,
   Shield,
   Smartphone,
   ToggleLeft,
@@ -342,17 +343,17 @@ export default function OwnerPanelPage() {
       )}
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 bg-white p-5">
-        <div className="flex items-center gap-2.5 pb-5 border-b border-slate-100">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-sm">
-            <Shield className="h-5 w-5" />
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 bg-white z-30">
+        <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-200 px-5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-sm">
+            <Shield className="h-4.5 w-4.5" />
           </div>
           <div>
             <div className="font-black text-base leading-none text-slate-900">BijliPay</div>
             <div className="mt-0.5 text-[11px] font-semibold text-blue-600">Owner Master Panel</div>
           </div>
         </div>
-        <nav className="mt-5 flex-1 space-y-1.5">
+        <nav className="flex-1 overflow-y-auto p-4 space-y-1.5">
           {navItems.map((n) => (
             <button
               key={n.id}
@@ -366,7 +367,7 @@ export default function OwnerPanelPage() {
             </button>
           ))}
         </nav>
-        <div className="space-y-2 pt-4 border-t border-slate-100">
+        <div className="space-y-2 p-4 border-t border-slate-100">
           <Link href="/" className="block rounded-xl bg-slate-100 py-2 text-center text-xs font-bold text-slate-700 hover:bg-slate-200">
             Client Portal →
           </Link>
@@ -379,8 +380,75 @@ export default function OwnerPanelPage() {
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 lg:pl-64 p-4 sm:p-6 space-y-6 max-w-full overflow-x-hidden">
+      {/* Right Column: Sticky Desktop Top Header + Main Content */}
+      <div className="flex flex-1 flex-col lg:pl-64 min-w-0">
+        <header className="sticky top-0 z-20 hidden lg:flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/95 px-6 backdrop-blur">
+          <div className="flex items-center gap-3 min-w-0">
+            {(() => {
+              const activeNav = navItems.find((n) => n.id === tab);
+              const ActiveIcon = activeNav?.icon || LayoutDashboard;
+              return (
+                <>
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                    <ActiveIcon className="h-4 w-4" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-black text-slate-900">{activeNav?.label || 'Master Overview'}</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> System Live
+                    </span>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => { setTab('clients'); setShowCreate(true); }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:opacity-95 transition"
+            >
+              <UserPlus className="h-3.5 w-3.5" /> New Client
+            </button>
+            <button
+              onClick={() => setTab('docs')}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                tab === 'docs'
+                  ? 'border-blue-600 bg-blue-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5" /> API Docs
+            </button>
+            <button
+              onClick={() => loadAll()}
+              title="Refresh data"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+            </button>
+            <div className="h-6 w-px bg-slate-200 mx-0.5" />
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 pl-1.5 pr-3 py-1">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-white">
+                <Shield className="h-3.5 w-3.5" />
+              </div>
+              <div className="leading-tight">
+                <div className="text-xs font-bold text-slate-900">Owner</div>
+                <div className="text-[10px] text-slate-500">Super Admin</div>
+              </div>
+            </div>
+            <button
+              onClick={() => { clearToken('admin'); setAuthed(false); }}
+              title="Logout"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:border-red-200 hover:bg-red-50 hover:text-red-600 transition"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </header>
+
+        {/* Main Content */}
+        <main className="flex-1 p-4 sm:p-6 space-y-6 max-w-full overflow-x-hidden">
         {notice && (
           <div className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs sm:text-sm font-medium ${
             notice.startsWith('Error:') ? 'border-red-200 bg-red-50 text-red-700' : 'border-emerald-200 bg-emerald-50 text-emerald-800'
@@ -637,7 +705,8 @@ export default function OwnerPanelPage() {
             <button className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white hover:bg-blue-700">Update Password</button>
           </form>
         )}
-      </main>
+        </main>
+      </div>
 
       {/* Mobile Bottom Nav */}
       <nav className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white py-2 lg:hidden">
