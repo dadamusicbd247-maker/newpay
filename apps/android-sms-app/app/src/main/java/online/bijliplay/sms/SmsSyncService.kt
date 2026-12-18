@@ -108,7 +108,7 @@ class SmsSyncService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("BijliPay Connected")
             .setContentText("Auto SMS payment sync is active")
-            .setSmallIcon(R.drawable.ic_launcher_bijli)
+            .setSmallIcon(R.drawable.ic_stat_b)
             .setOngoing(true)
             .setContentIntent(pending)
             .build()

@@ -33,12 +33,12 @@ async function main() {
     },
   });
 
-  // 3. Payment Gateways
+  // 3. Payment Gateways (preserve Owner-customized names, colors, icons & active flags on redeploy)
   for (let i = 0; i < SUPPORTED_GATEWAYS.length; i++) {
     const gw = SUPPORTED_GATEWAYS[i];
     await prisma.paymentGateway.upsert({
       where: { code: gw.code },
-      update: { name: gw.name, category: gw.category, accentColor: gw.accent, sortOrder: i + 1 },
+      update: {},
       create: {
         code: gw.code,
         name: gw.name,
@@ -102,26 +102,25 @@ async function main() {
     },
   });
 
-  // 5. Demo Merchant
-  const demoHash = await bcrypt.hash('demo123', 10);
-  const demoUser = await prisma.user.upsert({
-    where: { email: 'demo@sorolpay.com' },
-    update: {},
-    create: {
-      email: 'demo@sorolpay.com',
-      firstName: 'Demo',
-      lastName: 'Merchant',
-      phone: '01700000000',
-      passwordHash: demoHash,
-      balance: 5000,
-      referralCode: 'SOROL-DEMO1',
-      kycVerified: true,
-    },
-  });
+  // 5. Demo Merchant — seed ONLY ONCE on a brand-new empty DB so deleted demo accounts never come back
+  const demoSeededFlag = await prisma.systemOption.findUnique({ where: { key: 'demo_seeded' } });
+  const existingUserCount = await prisma.user.count();
 
-  // Active Business Plan for demo user
-  const existingPlan = await prisma.userPlan.findFirst({ where: { userId: demoUser.id, isActive: true } });
-  if (!existingPlan) {
+  if (!demoSeededFlag && existingUserCount === 0) {
+    const demoHash = await bcrypt.hash('demo123', 10);
+    const demoUser = await prisma.user.create({
+      data: {
+        email: 'demo@sorolpay.com',
+        firstName: 'Demo',
+        lastName: 'Merchant',
+        phone: '01700000000',
+        passwordHash: demoHash,
+        balance: 5000,
+        referralCode: 'SOROL-DEMO1',
+        kycVerified: true,
+      },
+    });
+
     await prisma.userPlan.create({
       data: {
         userId: demoUser.id,
@@ -133,72 +132,53 @@ async function main() {
         expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
       },
     });
-  }
 
-  // 6. Demo Brand (with default secret key & AkSpin VPS IP whitelisted for immediate testing)
-  const demoBrand = await prisma.brand.upsert({
-    where: { apiKey: 'demo_brand_key_123456' },
-    update: {},
-    create: {
-      userId: demoUser.id,
-      name: 'BijliPay Demo Store',
-      domain: 'akspin.com',
-      ip: '13.140.68.149',
-      apiKey: 'demo_brand_key_123456',
-      secretKey: 'bp_sec_demo_secret_key_123456',
-      allowedIps: ['13.140.68.149'],
-      feeValue: 0,
-      feeType: 'percent',
-      currency: 'BDT',
-    },
-  });
-  // Ensure existing demo brand has secretKey and default VPS IP populated if null/empty
-  if (!demoBrand.secretKey || !demoBrand.allowedIps?.length) {
-    await prisma.brand.update({
-      where: { id: demoBrand.id },
+    const demoBrand = await prisma.brand.create({
       data: {
-        ...(!demoBrand.secretKey ? { secretKey: 'bp_sec_demo_secret_key_123456' } : {}),
-        ...(!demoBrand.allowedIps?.length ? { allowedIps: ['13.140.68.149'] } : {}),
-      },
-    });
-  }
-
-  // 7. Demo Wallets (bKash, Nagad, Rocket, Bank)
-  const wallets = [
-    { gatewayCode: 'bkash', category: 'mobile', accountType: 'personal', accountValue: '01711000001', instructions: 'bKash App থেকে Send Money করে নিচে TrxID দিন।' },
-    { gatewayCode: 'nagad', category: 'mobile', accountType: 'personal', accountValue: '01811000002', instructions: 'Nagad App থেকে Send Money করে নিচে TrxID দিন।' },
-    { gatewayCode: 'rocket', category: 'mobile', accountType: 'personal', accountValue: '01911000003', instructions: 'Rocket থেকে Send Money করে নিচে TrxID দিন।' },
-    { gatewayCode: 'bank', category: 'bank', accountType: 'bank', accountValue: 'BRAC Bank • A/C: 1501204567890001', instructions: 'ব্যাংক ট্রান্সফার করে নিচে Reference/Slip নম্বর দিন।' },
-  ];
-
-  for (const w of wallets) {
-    await prisma.userWalletSetting.upsert({
-      where: {
-        brandId_gatewayCode_accountType: {
-          brandId: demoBrand.id,
-          gatewayCode: w.gatewayCode,
-          accountType: w.accountType,
-        },
-      },
-      update: {},
-      create: {
         userId: demoUser.id,
-        brandId: demoBrand.id,
-        ...w,
+        name: 'BijliPay Demo Store',
+        domain: 'akspin.com',
+        ip: '13.140.68.149',
+        apiKey: 'demo_brand_key_123456',
+        secretKey: 'bp_sec_demo_secret_key_123456',
+        allowedIps: ['13.140.68.149'],
+        feeValue: 0,
+        feeType: 'percent',
+        currency: 'BDT',
+      },
+    });
+
+    const wallets = [
+      { gatewayCode: 'bkash', category: 'mobile', accountType: 'personal', accountValue: '01711000001', instructions: 'bKash App থেকে Send Money করে নিচে TrxID দিন।' },
+      { gatewayCode: 'nagad', category: 'mobile', accountType: 'personal', accountValue: '01811000002', instructions: 'Nagad App থেকে Send Money করে নিচে TrxID দিন।' },
+      { gatewayCode: 'rocket', category: 'mobile', accountType: 'personal', accountValue: '01911000003', instructions: 'Rocket থেকে Send Money করে নিচে TrxID দিন।' },
+      { gatewayCode: 'bank', category: 'bank', accountType: 'bank', accountValue: 'BRAC Bank • A/C: 1501204567890001', instructions: 'ব্যাংক ট্রান্সফার করে নিচে Reference/Slip নম্বর দিন।' },
+    ];
+
+    for (const w of wallets) {
+      await prisma.userWalletSetting.create({
+        data: {
+          userId: demoUser.id,
+          brandId: demoBrand.id,
+          ...w,
+        },
+      });
+    }
+
+    await prisma.device.create({
+      data: {
+        userId: demoUser.id,
+        name: 'Demo Android Phone',
+        userEmail: demoUser.email,
+        deviceKey: 'demo_device_key_123456',
       },
     });
   }
 
-  // 8. Demo Device
-  await prisma.device.upsert({
-    where: { deviceKey: 'demo_device_key_123456' },
+  await prisma.systemOption.upsert({
+    where: { key: 'demo_seeded' },
     update: {},
-    create: {
-      userId: demoUser.id,
-      name: 'Demo Android Phone',
-      userEmail: demoUser.email,
-      deviceKey: 'demo_device_key_123456',
-    },
+    create: { key: 'demo_seeded', value: '1' },
   });
 
   // 9. FAQs
