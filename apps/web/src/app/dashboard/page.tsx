@@ -685,8 +685,11 @@ export default function ClientDashboardPage() {
                         Email: {d.userEmail} · Last ping: <b className={d.isOnline ? 'text-emerald-600' : 'text-slate-600'}>{timeAgo(d.lastSeenAt)}</b>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <button onClick={() => copy(d.deviceKey, d.id)} className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 font-bold text-white">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button onClick={() => copy(d.userEmail, `email-${d.id}`)} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-bold text-slate-800 hover:bg-slate-100">
+                        {copiedId === `email-${d.id}` ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />} Copy Email
+                      </button>
+                      <button onClick={() => copy(d.deviceKey, d.id)} className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 font-bold text-white hover:bg-slate-800">
                         {copiedId === d.id ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />} Copy Key
                       </button>
                       <button onClick={() => runAction(() => apiFetch(`/merchant/devices/${d.id}`, { method: 'DELETE', authRole: 'merchant' }), 'Device removed.')} className="rounded-lg border border-red-200 p-1.5 text-red-500">
