@@ -219,6 +219,76 @@ export class AdminService {
     return this.prisma.paymentGateway.update({ where: { id }, data: { isActive: !gw.isActive } });
   }
 
+  async updateGateway(
+    id: string,
+    dto: { name?: string; accentColor?: string; logoUrl?: string | null; isActive?: boolean; sortOrder?: number },
+  ) {
+    const gw = await this.prisma.paymentGateway.findUnique({ where: { id } });
+    if (!gw) throw new NotFoundException('Gateway not found');
+
+    const data: Record<string, any> = {};
+    if (dto.name !== undefined && dto.name.trim()) data.name = dto.name.trim();
+    if (dto.accentColor !== undefined && dto.accentColor.trim()) data.accentColor = dto.accentColor.trim();
+    if (dto.logoUrl !== undefined) data.logoUrl = dto.logoUrl ? dto.logoUrl.trim() : null;
+    if (dto.isActive !== undefined) data.isActive = dto.isActive;
+    if (dto.sortOrder !== undefined && Number.isFinite(dto.sortOrder)) data.sortOrder = Math.max(1, Math.floor(dto.sortOrder));
+
+    return this.prisma.paymentGateway.update({ where: { id }, data });
+  }
+
+  private defaultCheckoutDesign() {
+    return {
+      headerTitle: 'BijliPay Secure Checkout',
+      logoUrl: null as string | null,
+      headerBgStart: '#0284C7',
+      headerBgEnd: '#1D4ED8',
+      primaryColor: '#2563EB',
+      cardStyle: 'clean' as 'clean' | 'gradient' | 'minimal',
+      language: 'bn-en' as 'bn-en' | 'en' | 'bn',
+      showTimer: true,
+      showOrderMeta: true,
+      footerText: 'Secured by BijliPay Automated Verification',
+      customNotice: '',
+    };
+  }
+
+  async getCheckoutDesign() {
+    const row = await this.prisma.systemOption.findUnique({ where: { key: 'checkout_design' } });
+    const defaults = this.defaultCheckoutDesign();
+    if (!row?.value) return defaults;
+    try {
+      const parsed = JSON.parse(row.value);
+      return { ...defaults, ...parsed };
+    } catch {
+      return defaults;
+    }
+  }
+
+  async saveCheckoutDesign(dto: Record<string, any>) {
+    const current = await this.getCheckoutDesign();
+    const merged = {
+      ...current,
+      ...(dto.headerTitle !== undefined ? { headerTitle: String(dto.headerTitle).trim() || current.headerTitle } : {}),
+      ...(dto.logoUrl !== undefined ? { logoUrl: dto.logoUrl ? String(dto.logoUrl).trim() : null } : {}),
+      ...(dto.headerBgStart !== undefined ? { headerBgStart: String(dto.headerBgStart).trim() || current.headerBgStart } : {}),
+      ...(dto.headerBgEnd !== undefined ? { headerBgEnd: String(dto.headerBgEnd).trim() || current.headerBgEnd } : {}),
+      ...(dto.primaryColor !== undefined ? { primaryColor: String(dto.primaryColor).trim() || current.primaryColor } : {}),
+      ...(dto.cardStyle !== undefined && ['clean', 'gradient', 'minimal'].includes(dto.cardStyle) ? { cardStyle: dto.cardStyle } : {}),
+      ...(dto.language !== undefined && ['bn-en', 'en', 'bn'].includes(dto.language) ? { language: dto.language } : {}),
+      ...(dto.showTimer !== undefined ? { showTimer: Boolean(dto.showTimer) } : {}),
+      ...(dto.showOrderMeta !== undefined ? { showOrderMeta: Boolean(dto.showOrderMeta) } : {}),
+      ...(dto.footerText !== undefined ? { footerText: String(dto.footerText).trim() } : {}),
+      ...(dto.customNotice !== undefined ? { customNotice: String(dto.customNotice).trim() } : {}),
+    };
+
+    await this.prisma.systemOption.upsert({
+      where: { key: 'checkout_design' },
+      update: { value: JSON.stringify(merged) },
+      create: { key: 'checkout_design', value: JSON.stringify(merged) },
+    });
+    return merged;
+  }
+
   async listWebhooks() {
     return this.prisma.webhookDelivery.findMany({
       include: { session: { select: { transactionId: true, brand: { select: { name: true } } } } },

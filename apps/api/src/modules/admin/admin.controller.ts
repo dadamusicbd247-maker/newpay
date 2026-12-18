@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsEmail, IsIn, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsNumber, IsOptional, IsString, MinLength } from 'class-validator';
 import { AdminGuard } from '../auth/auth.guards';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { AdminService } from './admin.service';
@@ -50,6 +50,74 @@ class ResetPasswordDto {
 class ReplyTicketDto {
   @IsString()
   message!: string;
+}
+
+class UpdateGatewayDto {
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  accentColor?: string;
+
+  @IsOptional()
+  @IsString()
+  logoUrl?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  sortOrder?: number;
+}
+
+class CheckoutDesignDto {
+  @IsOptional()
+  @IsString()
+  headerTitle?: string;
+
+  @IsOptional()
+  @IsString()
+  logoUrl?: string | null;
+
+  @IsOptional()
+  @IsString()
+  headerBgStart?: string;
+
+  @IsOptional()
+  @IsString()
+  headerBgEnd?: string;
+
+  @IsOptional()
+  @IsString()
+  primaryColor?: string;
+
+  @IsOptional()
+  @IsIn(['clean', 'gradient', 'minimal'])
+  cardStyle?: 'clean' | 'gradient' | 'minimal';
+
+  @IsOptional()
+  @IsIn(['bn-en', 'en', 'bn'])
+  language?: 'bn-en' | 'en' | 'bn';
+
+  @IsOptional()
+  @IsBoolean()
+  showTimer?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  showOrderMeta?: boolean;
+
+  @IsOptional()
+  @IsString()
+  footerText?: string;
+
+  @IsOptional()
+  @IsString()
+  customNotice?: string;
 }
 
 @ApiTags('Owner Control Panel')
@@ -102,6 +170,21 @@ export class AdminController {
   @Post('gateways/:id/toggle')
   toggleGateway(@Param('id') id: string) {
     return this.admin.toggleGateway(id);
+  }
+
+  @Patch('gateways/:id')
+  updateGateway(@Param('id') id: string, @Body() dto: UpdateGatewayDto) {
+    return this.admin.updateGateway(id, dto);
+  }
+
+  @Get('checkout-design')
+  getCheckoutDesign() {
+    return this.admin.getCheckoutDesign();
+  }
+
+  @Post('checkout-design')
+  saveCheckoutDesign(@Body() dto: CheckoutDesignDto) {
+    return this.admin.saveCheckoutDesign(dto);
   }
 
   @Get('webhooks')

@@ -235,11 +235,36 @@ export class PaymentsService {
       throw new ForbiddenException('Merchant account is currently suspended.');
     }
 
-    const gateways = await this.prisma.paymentGateway.findMany({
-      where: { isActive: true },
-      orderBy: { sortOrder: 'asc' },
-    });
+    const [gateways, designRow] = await Promise.all([
+      this.prisma.paymentGateway.findMany({
+        where: { isActive: true },
+        orderBy: { sortOrder: 'asc' },
+      }),
+      this.prisma.systemOption.findUnique({ where: { key: 'checkout_design' } }),
+    ]);
     const activeGatewayCodes = new Set(gateways.map((g) => g.code));
+
+    const defaultDesign = {
+      headerTitle: 'BijliPay Secure Checkout',
+      logoUrl: null as string | null,
+      headerBgStart: '#0284C7',
+      headerBgEnd: '#1D4ED8',
+      primaryColor: '#2563EB',
+      cardStyle: 'clean',
+      language: 'bn-en',
+      showTimer: true,
+      showOrderMeta: true,
+      footerText: 'Secured by BijliPay Automated Verification',
+      customNotice: '',
+    };
+    let checkoutDesign = defaultDesign;
+    if (designRow?.value) {
+      try {
+        checkoutDesign = { ...defaultDesign, ...JSON.parse(designRow.value) };
+      } catch {
+        checkoutDesign = defaultDesign;
+      }
+    }
 
     return {
       id: session.id,
@@ -254,6 +279,7 @@ export class PaymentsService {
       successUrl: session.successUrl,
       cancelUrl: session.cancelUrl,
       expiresAt: session.expiresAt,
+      checkoutDesign,
       brand: {
         name: session.brand.name,
         logoUrl: session.brand.logoUrl,
@@ -268,6 +294,7 @@ export class PaymentsService {
             gatewayCode: w.gatewayCode,
             gatewayName: gw?.name || w.gatewayCode.toUpperCase(),
             accentColor: gw?.accentColor || '#2563EB',
+            logoUrl: gw?.logoUrl || null,
             category: w.category,
             accountType: w.accountType,
             accountValue: w.accountValue,

@@ -13,12 +13,11 @@ import {
   Lock,
   LogOut,
   Menu,
+  Palette,
   Power,
   RefreshCw,
   Shield,
   Smartphone,
-  ToggleLeft,
-  ToggleRight,
   Trash2,
   UserPlus,
   Users,
@@ -28,8 +27,10 @@ import {
 } from 'lucide-react';
 import { apiFetch, clearToken, getToken, setToken } from '@/lib/api';
 import ApiDocsPanel from '@/components/ApiDocsPanel';
+import { CheckoutDesignConfig, DEFAULT_CHECKOUT_DESIGN } from '@/components/CheckoutCard';
+import { OwnerCheckoutCustomizer, OwnerGatewaysManager } from '@/components/OwnerCheckoutStudio';
 
-type OwnerTab = 'overview' | 'clients' | 'gateways' | 'webhooks' | 'docs' | 'security';
+type OwnerTab = 'overview' | 'clients' | 'gateways' | 'checkout' | 'webhooks' | 'docs' | 'security';
 
 export default function OwnerPanelPage() {
   const [authed, setAuthed] = useState(false);
@@ -47,6 +48,7 @@ export default function OwnerPanelPage() {
   const [dash, setDash] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);
   const [gateways, setGateways] = useState<any[]>([]);
+  const [checkoutDesign, setCheckoutDesign] = useState<CheckoutDesignConfig>(DEFAULT_CHECKOUT_DESIGN);
   const [webhooks, setWebhooks] = useState<any[]>([]);
   const [notice, setNotice] = useState('');
   const [copiedId, setCopiedId] = useState('');
@@ -78,16 +80,18 @@ export default function OwnerPanelPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [d, u, g, w] = await Promise.all([
+      const [d, u, g, w, cd] = await Promise.all([
         apiFetch('/admin/dashboard', { authRole: 'admin' }),
         apiFetch('/admin/users', { authRole: 'admin' }),
         apiFetch('/admin/gateways', { authRole: 'admin' }),
         apiFetch('/admin/webhooks', { authRole: 'admin' }),
+        apiFetch<CheckoutDesignConfig>('/admin/checkout-design', { authRole: 'admin' }).catch(() => DEFAULT_CHECKOUT_DESIGN),
       ]);
       setDash(d);
       setUsers(u);
       setGateways(g);
       setWebhooks(w);
+      setCheckoutDesign({ ...DEFAULT_CHECKOUT_DESIGN, ...(cd || {}) });
       setAuthed(true);
     } catch {
       clearToken('admin');
@@ -200,11 +204,6 @@ export default function OwnerPanelPage() {
     loadAll();
   }
 
-  async function toggleGateway(id: string) {
-    await apiFetch(`/admin/gateways/${id}/toggle`, { method: 'POST', authRole: 'admin' });
-    loadAll();
-  }
-
   async function handleChangeOwnerPassword(e: React.FormEvent) {
     e.preventDefault();
     try {
@@ -285,7 +284,8 @@ export default function OwnerPanelPage() {
   const navItems: { id: OwnerTab; label: string; icon: any; badge?: number }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'clients', label: 'Clients Control', icon: Users, badge: users.length },
-    { id: 'gateways', label: 'Gateways', icon: Zap },
+    { id: 'gateways', label: 'Gateways & Icons', icon: Zap },
+    { id: 'checkout', label: 'Checkout Design', icon: Palette },
     { id: 'webhooks', label: 'Webhook Logs', icon: Activity },
     { id: 'docs', label: 'API Docs', icon: BookOpen },
     { id: 'security', label: 'Owner Security', icon: Lock },
@@ -648,28 +648,22 @@ export default function OwnerPanelPage() {
         )}
 
         {tab === 'gateways' && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-            <h2 className="text-base font-black text-slate-900">Global Payment Gateways</h2>
-            <p className="mt-1 text-xs text-slate-500">Turn any payment method ON or OFF globally across all clients</p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {gateways.map((g) => (
-                <button
-                  key={g.id}
-                  onClick={() => toggleGateway(g.id)}
-                  className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3.5 border border-slate-200 hover:border-blue-300 transition"
-                >
-                  <div className="flex items-center gap-3 text-left">
-                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: g.accentColor }} />
-                    <div>
-                      <div className="text-sm font-bold text-slate-900">{g.name}</div>
-                      <div className="text-[11px] uppercase text-slate-500">{g.category}</div>
-                    </div>
-                  </div>
-                  {g.isActive ? <ToggleRight className="h-6 w-6 text-emerald-500" /> : <ToggleLeft className="h-6 w-6 text-slate-400" />}
-                </button>
-              ))}
-            </div>
-          </div>
+          <OwnerGatewaysManager
+            gateways={gateways}
+            onUpdated={loadAll}
+            onNotice={setNotice}
+            onOpenDesign={() => setTab('checkout')}
+          />
+        )}
+
+        {tab === 'checkout' && (
+          <OwnerCheckoutCustomizer
+            gateways={gateways}
+            initialDesign={checkoutDesign}
+            onSaved={(saved) => setCheckoutDesign(saved)}
+            onNotice={setNotice}
+            onOpenGateways={() => setTab('gateways')}
+          />
         )}
 
         {tab === 'webhooks' && (
@@ -713,9 +707,9 @@ export default function OwnerPanelPage() {
         {([
           ['overview', 'Home', LayoutDashboard],
           ['clients', 'Clients', Users],
-          ['gateways', 'Gateways', Zap],
-          ['docs', 'API Docs', BookOpen],
-          ['security', 'Security', Lock],
+          ['gateways', 'Icons', Zap],
+          ['checkout', 'Design', Palette],
+          ['docs', 'Docs', BookOpen],
         ] as [OwnerTab, string, any][]).map(([id, label, Icon]) => (
           <button
             key={id}
