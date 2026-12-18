@@ -37,55 +37,54 @@ export default function ClientPortalLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-cyan-950 text-white flex flex-col">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-sky-50/70 to-blue-100/50 text-slate-900 flex flex-col">
       {/* Top Bar */}
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-5">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 text-slate-950 shadow-lg shadow-cyan-500/20">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-blue-500/20">
             <Zap className="h-5 w-5 fill-current" />
           </div>
           <div>
-            <div className="text-lg font-black tracking-tight leading-none">BijliPay</div>
-            <div className="text-[11px] text-cyan-300/80 font-medium">Client Payment Portal</div>
+            <div className="text-lg font-black tracking-tight leading-none text-slate-900">BijliPay</div>
+            <div className="text-[11px] text-blue-600 font-semibold">Client Payment Portal</div>
           </div>
         </div>
         <Link
           href="/owner"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-white/10 transition"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
         >
-          <ShieldCheck className="h-3.5 w-3.5 text-cyan-400" /> Owner Panel
+          <ShieldCheck className="h-3.5 w-3.5 text-blue-600" /> Owner Panel
         </Link>
       </header>
 
       {/* Main Content */}
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-8 px-4 py-8 lg:flex-row lg:gap-14">
-        {/* Left Highlights */}
         <div className="max-w-md text-center lg:text-left">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-[11px] font-semibold text-cyan-300">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-white px-3 py-1 text-[11px] font-bold text-blue-700 shadow-2xs">
             <ShieldCheck className="h-3.5 w-3.5" /> API-KEY + Secret Key + Mandatory VPS IP
           </span>
-          <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-4xl leading-tight">
+          <h1 className="mt-4 text-3xl font-black tracking-tight text-slate-900 sm:text-4xl leading-tight">
             Fast Automated Gateway for Your Business
           </h1>
-          <p className="mt-3 text-sm text-slate-300 leading-relaxed">
+          <p className="mt-3 text-sm text-slate-600 leading-relaxed">
             Sign in with the account credentials provided by your Owner to manage your Brands, Secret Keys, VPS IP Whitelist, MFS Payment Numbers, and live Android SMS auto-verification.
           </p>
           <div className="mt-6 grid grid-cols-2 gap-3 text-left">
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
-              <Zap className="h-4 w-4 text-cyan-400" />
-              <div className="mt-2 text-xs font-bold">Instant Verification</div>
-              <div className="text-[11px] text-slate-400">PostgreSQL atomic lock & Redis BullMQ webhooks</div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+              <Zap className="h-4 w-4 text-blue-600" />
+              <div className="mt-2 text-xs font-bold text-slate-900">Instant Verification</div>
+              <div className="text-[11px] text-slate-500">PostgreSQL atomic lock & Redis BullMQ webhooks</div>
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
-              <Smartphone className="h-4 w-4 text-emerald-400" />
-              <div className="mt-2 text-xs font-bold">Android SMS Sync</div>
-              <div className="text-[11px] text-slate-400">bKash, Nagad, Rocket & Upay auto-match</div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+              <Smartphone className="h-4 w-4 text-emerald-600" />
+              <div className="mt-2 text-xs font-bold text-slate-900">Android SMS Sync</div>
+              <div className="text-[11px] text-slate-500">bKash, Nagad, Rocket & Upay auto-match</div>
             </div>
           </div>
         </div>
 
         {/* Login Card */}
-        <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white p-6 sm:p-8 text-slate-900 shadow-2xl">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 text-slate-900 shadow-xl shadow-slate-200/70">
           <h2 className="text-2xl font-black text-slate-900">Client Sign In</h2>
           <p className="mt-1 text-xs text-slate-500">
             Enter the email and password provided by the Owner.
@@ -130,7 +129,7 @@ export default function ClientPortalLoginPage() {
 
             <button
               disabled={loading}
-              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/20 hover:opacity-95 disabled:opacity-50 transition"
+              className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-3 text-sm font-bold text-white shadow-md shadow-blue-600/20 hover:opacity-95 disabled:opacity-50 transition"
             >
               {loading ? 'Signing in...' : 'Sign In to Client Portal'} <ArrowRight className="h-4 w-4" />
             </button>

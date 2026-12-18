@@ -218,58 +218,58 @@ export default function OwnerPanelPage() {
   }
 
   if (checking) {
-    return <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-400">Loading Owner Control Panel...</div>;
+    return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-semibold text-slate-500">Loading Owner Control Panel...</div>;
   }
 
   if (!authed) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-4 text-white">
-        <div className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900/90 p-7 sm:p-8 shadow-2xl backdrop-blur">
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 via-sky-50/70 to-blue-100/60 p-4 text-slate-900">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 sm:p-8 shadow-xl shadow-slate-200/70">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-400 text-slate-950">
+              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-sm">
                 <Shield className="h-5 w-5" />
               </div>
               <div>
-                <h1 className="text-lg font-black leading-none">BijliPay Owner</h1>
-                <p className="text-[11px] text-cyan-400">Master Control Panel</p>
+                <h1 className="text-lg font-black leading-none text-slate-900">BijliPay Owner</h1>
+                <p className="text-[11px] font-semibold text-blue-600">Master Control Panel</p>
               </div>
             </div>
-            <Link href="/" className="text-xs font-semibold text-slate-400 hover:text-white">Client Portal →</Link>
+            <Link href="/" className="text-xs font-semibold text-slate-500 hover:text-blue-600">Client Portal →</Link>
           </div>
 
           {loginErr && (
-            <div className="mt-5 rounded-xl border border-red-800 bg-red-950/60 px-3.5 py-2.5 text-xs text-red-300">
+            <div className="mt-5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
               {loginErr}
             </div>
           )}
 
           <form onSubmit={handleOwnerLogin} className="mt-6 space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-400">Owner Email</label>
+              <label className="mb-1.5 block text-xs font-bold text-slate-600">Owner Email</label>
               <input
                 type="email"
                 required
                 placeholder="admin@sorolpay.com"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-cyan-400 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-slate-400">Password</label>
+              <label className="mb-1.5 block text-xs font-bold text-slate-600">Password</label>
               <input
                 type="password"
                 required
                 placeholder="••••••••"
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-cyan-400 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               />
             </div>
             <button
               disabled={loggingIn}
-              className="w-full rounded-xl bg-cyan-400 py-3 text-sm font-black text-slate-950 hover:bg-cyan-300 disabled:opacity-50 transition"
+              className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-3 text-sm font-bold text-white shadow-md shadow-blue-600/20 hover:opacity-95 disabled:opacity-50 transition"
             >
               {loggingIn ? 'Authenticating...' : 'Sign In as Owner'}
             </button>
@@ -288,18 +288,18 @@ export default function OwnerPanelPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col lg:flex-row pb-16 lg:pb-0">
       {/* Mobile Header */}
-      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800 bg-slate-900/95 px-4 py-3 backdrop-blur lg:hidden">
+      <div className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur lg:hidden">
         <div className="flex items-center gap-2.5">
-          <button onClick={() => setMobileMenuOpen(true)} className="rounded-xl border border-slate-700 p-2 text-slate-200">
+          <button onClick={() => setMobileMenuOpen(true)} className="rounded-xl border border-slate-200 p-2 text-slate-700">
             <Menu className="h-5 w-5" />
           </button>
-          <span className="font-black text-base">BijliPay <span className="text-cyan-400">Owner</span></span>
+          <span className="font-black text-base text-slate-900">BijliPay <span className="text-blue-600">Owner</span></span>
         </div>
         <button
           onClick={() => { setTab('clients'); setShowCreate(true); }}
-          className="inline-flex items-center gap-1 rounded-xl bg-cyan-400 px-3 py-1.5 text-xs font-black text-slate-950"
+          className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs"
         >
           <UserPlus className="h-3.5 w-3.5" /> New Client
         </button>
@@ -308,10 +308,10 @@ export default function OwnerPanelPage() {
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-black/70" onClick={() => setMobileMenuOpen(false)} />
-          <div className="relative z-10 flex w-72 flex-col bg-slate-900 p-5 border-r border-slate-800">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <span className="font-black text-lg text-white">BijliPay <span className="text-cyan-400">Owner</span></span>
+          <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs" onClick={() => setMobileMenuOpen(false)} />
+          <div className="relative z-10 flex w-72 flex-col bg-white p-5 border-r border-slate-200 shadow-2xl">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+              <span className="font-black text-lg text-slate-900">BijliPay <span className="text-blue-600">Owner</span></span>
               <button onClick={() => setMobileMenuOpen(false)} className="p-1 text-slate-400"><X className="h-5 w-5" /></button>
             </div>
             <nav className="mt-4 flex-1 space-y-1">
@@ -320,17 +320,17 @@ export default function OwnerPanelPage() {
                   key={n.id}
                   onClick={() => { setTab(n.id); setMobileMenuOpen(false); }}
                   className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold ${
-                    tab === n.id ? 'bg-cyan-400/15 text-cyan-300 border border-cyan-400/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                    tab === n.id ? 'bg-blue-50 text-blue-700 border border-blue-200/70' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
                   <span className="flex items-center gap-2.5"><n.icon className="h-4 w-4" /> {n.label}</span>
-                  {n.badge !== undefined && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px]">{n.badge}</span>}
+                  {n.badge !== undefined && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">{n.badge}</span>}
                 </button>
               ))}
             </nav>
             <button
               onClick={() => { clearToken('admin'); setAuthed(false); }}
-              className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-slate-700 py-2.5 text-xs font-bold text-slate-300 hover:bg-slate-800"
+              className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
             >
               <LogOut className="h-4 w-4" /> Logout
             </button>
@@ -339,14 +339,14 @@ export default function OwnerPanelPage() {
       )}
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-800 bg-slate-900/90 p-5">
-        <div className="flex items-center gap-2.5 pb-5 border-b border-slate-800">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-400 text-slate-950">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 bg-white p-5">
+        <div className="flex items-center gap-2.5 pb-5 border-b border-slate-100">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-sm">
             <Shield className="h-5 w-5" />
           </div>
           <div>
-            <div className="font-black text-base leading-none">BijliPay</div>
-            <div className="text-[11px] font-semibold text-cyan-400">Owner Master Panel</div>
+            <div className="font-black text-base leading-none text-slate-900">BijliPay</div>
+            <div className="mt-0.5 text-[11px] font-semibold text-blue-600">Owner Master Panel</div>
           </div>
         </div>
         <nav className="mt-5 flex-1 space-y-1.5">
@@ -355,21 +355,21 @@ export default function OwnerPanelPage() {
               key={n.id}
               onClick={() => setTab(n.id)}
               className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
-                tab === n.id ? 'bg-cyan-400/15 text-cyan-300 border border-cyan-400/30' : 'text-slate-400 hover:bg-slate-800 hover:text-white'
+                tab === n.id ? 'bg-blue-50 text-blue-700 border border-blue-200/70' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
               <span className="flex items-center gap-2.5"><n.icon className="h-4 w-4" /> {n.label}</span>
-              {n.badge !== undefined && <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px]">{n.badge}</span>}
+              {n.badge !== undefined && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">{n.badge}</span>}
             </button>
           ))}
         </nav>
-        <div className="space-y-2 pt-4 border-t border-slate-800">
-          <Link href="/" className="block rounded-xl bg-slate-800 py-2 text-center text-xs font-semibold text-slate-300 hover:bg-slate-700">
+        <div className="space-y-2 pt-4 border-t border-slate-100">
+          <Link href="/" className="block rounded-xl bg-slate-100 py-2 text-center text-xs font-bold text-slate-700 hover:bg-slate-200">
             Client Portal →
           </Link>
           <button
             onClick={() => { clearToken('admin'); setAuthed(false); }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 py-2 text-xs font-bold text-slate-300 hover:bg-slate-800"
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"
           >
             <LogOut className="h-3.5 w-3.5" /> Logout
           </button>
@@ -379,9 +379,11 @@ export default function OwnerPanelPage() {
       {/* Main Content */}
       <main className="flex-1 lg:pl-64 p-4 sm:p-6 space-y-6 max-w-full overflow-x-hidden">
         {notice && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-cyan-800 bg-cyan-950/60 px-4 py-3 text-xs sm:text-sm text-cyan-200">
+          <div className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs sm:text-sm font-medium ${
+            notice.startsWith('Error:') ? 'border-red-200 bg-red-50 text-red-700' : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+          }`}>
             <span>{notice}</span>
-            <button onClick={() => setNotice('')} className="text-cyan-400 font-bold">✕</button>
+            <button onClick={() => setNotice('')} className="font-bold">✕</button>
           </div>
         )}
 
@@ -389,12 +391,12 @@ export default function OwnerPanelPage() {
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 className="text-xl sm:text-2xl font-black">Master Overview</h1>
-                <p className="text-xs text-slate-400">Real-time control across all clients, brands, wallets & queues</p>
+                <h1 className="text-xl sm:text-2xl font-black text-slate-900">Master Overview</h1>
+                <p className="text-xs text-slate-500">Real-time control across all clients, brands, wallets & queues</p>
               </div>
               <button
                 onClick={() => { setTab('clients'); setShowCreate(true); }}
-                className="inline-flex items-center gap-2 rounded-xl bg-cyan-400 px-4 py-2.5 text-xs sm:text-sm font-black text-slate-950 hover:bg-cyan-300"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md shadow-blue-500/20 hover:opacity-95"
               >
                 <UserPlus className="h-4 w-4" /> Create Client Account
               </button>
@@ -402,72 +404,72 @@ export default function OwnerPanelPage() {
 
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
               {[
-                { label: 'Today Volume', val: `৳${dash.stats.todayVolume.toLocaleString()}`, sub: `${dash.stats.todayCount} completed today` },
-                { label: 'Total Volume', val: `৳${dash.stats.completedVolume.toLocaleString()}`, sub: `${dash.stats.completedCount} total completed` },
-                { label: 'Clients (Active / Off)', val: `${dash.stats.activeUsers} / ${dash.stats.suspendedUsers}`, sub: `${dash.stats.totalUsers} total clients` },
-                { label: 'Brands / Active Wallets', val: `${dash.stats.totalBrands} / ${dash.stats.totalWallets}`, sub: `${dash.stats.totalDevices} Android devices` },
+                { label: 'Today Volume', val: `৳${dash.stats.todayVolume.toLocaleString()}`, sub: `${dash.stats.todayCount} completed today`, accent: 'text-emerald-600' },
+                { label: 'Total Volume', val: `৳${dash.stats.completedVolume.toLocaleString()}`, sub: `${dash.stats.completedCount} total completed`, accent: 'text-blue-600' },
+                { label: 'Clients (Active / Off)', val: `${dash.stats.activeUsers} / ${dash.stats.suspendedUsers}`, sub: `${dash.stats.totalUsers} total clients`, accent: 'text-slate-900' },
+                { label: 'Brands / Active Wallets', val: `${dash.stats.totalBrands} / ${dash.stats.totalWallets}`, sub: `${dash.stats.totalDevices} Android devices`, accent: 'text-slate-900' },
               ].map((k) => (
-                <div key={k.label} className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-5">
-                  <p className="text-[11px] font-semibold text-slate-400">{k.label}</p>
-                  <p className="mt-1.5 text-xl sm:text-2xl font-black text-white">{k.val}</p>
-                  <p className="mt-1 text-[11px] text-slate-500">{k.sub}</p>
+                <div key={k.label} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs">
+                  <p className="text-[11px] font-semibold text-slate-500">{k.label}</p>
+                  <p className={`mt-1.5 text-xl sm:text-2xl font-black ${k.accent}`}>{k.val}</p>
+                  <p className="mt-1 text-[11px] text-slate-400">{k.sub}</p>
                 </div>
               ))}
             </div>
 
             {/* Redis BullMQ Monitor */}
-            <div className="rounded-2xl border border-cyan-900/50 bg-slate-900 p-5">
-              <h2 className="flex items-center gap-2 text-sm font-bold text-cyan-300">
+            <div className="rounded-2xl border border-blue-200/80 bg-white p-5 shadow-2xs">
+              <h2 className="flex items-center gap-2 text-sm font-bold text-blue-700">
                 <Activity className="h-4 w-4" /> Redis BullMQ Live Queue Engine
               </h2>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl bg-slate-950 p-4 border border-slate-800 text-xs">
-                  <p className="font-bold text-white mb-2">webhook-queue</p>
-                  <div className="flex flex-wrap gap-3 text-slate-300">
-                    <span>Waiting: <b>{dash.queues.webhooks.waiting ?? 0}</b></span>
-                    <span>Retry: <b>{dash.queues.webhooks.delayed ?? 0}</b></span>
-                    <span className="text-emerald-400">Delivered: <b>{dash.queues.webhooks.completed ?? 0}</b></span>
-                    <span className="text-red-400">Failed: <b>{dash.queues.webhooks.failed ?? 0}</b></span>
+                <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/80 text-xs">
+                  <p className="font-bold text-slate-900 mb-2">webhook-queue</p>
+                  <div className="flex flex-wrap gap-3 text-slate-600">
+                    <span>Waiting: <b className="text-slate-900">{dash.queues.webhooks.waiting ?? 0}</b></span>
+                    <span>Retry: <b className="text-amber-600">{dash.queues.webhooks.delayed ?? 0}</b></span>
+                    <span className="text-emerald-700">Delivered: <b>{dash.queues.webhooks.completed ?? 0}</b></span>
+                    <span className="text-red-600">Failed: <b>{dash.queues.webhooks.failed ?? 0}</b></span>
                   </div>
                 </div>
-                <div className="rounded-xl bg-slate-950 p-4 border border-slate-800 text-xs">
-                  <p className="font-bold text-white mb-2">sms-ingest-queue</p>
-                  <div className="flex flex-wrap gap-3 text-slate-300">
-                    <span>Waiting: <b>{dash.queues.smsIngest.waiting ?? 0}</b></span>
-                    <span>Active: <b>{dash.queues.smsIngest.active ?? 0}</b></span>
-                    <span className="text-emerald-400">Processed: <b>{dash.queues.smsIngest.completed ?? 0}</b></span>
-                    <span className="text-red-400">Failed: <b>{dash.queues.smsIngest.failed ?? 0}</b></span>
+                <div className="rounded-xl bg-slate-50 p-4 border border-slate-200/80 text-xs">
+                  <p className="font-bold text-slate-900 mb-2">sms-ingest-queue</p>
+                  <div className="flex flex-wrap gap-3 text-slate-600">
+                    <span>Waiting: <b className="text-slate-900">{dash.queues.smsIngest.waiting ?? 0}</b></span>
+                    <span>Active: <b className="text-blue-600">{dash.queues.smsIngest.active ?? 0}</b></span>
+                    <span className="text-emerald-700">Processed: <b>{dash.queues.smsIngest.completed ?? 0}</b></span>
+                    <span className="text-red-600">Failed: <b>{dash.queues.smsIngest.failed ?? 0}</b></span>
                   </div>
                 </div>
               </div>
             </div>
 
             {/* Recent Global Transactions */}
-            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-              <h3 className="text-sm font-bold text-white">Recent Global Transactions</h3>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+              <h3 className="text-sm font-bold text-slate-900">Recent Global Transactions</h3>
               <div className="mt-3 overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-800 text-slate-400 uppercase">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-slate-500 uppercase">
                     <tr>
-                      <th className="py-2.5 pr-3">Order</th>
-                      <th className="py-2.5 pr-3">Client / Brand</th>
-                      <th className="py-2.5 pr-3">Method</th>
-                      <th className="py-2.5 pr-3">Amount</th>
-                      <th className="py-2.5">Status</th>
+                      <th className="px-3 py-2.5">Order</th>
+                      <th className="px-3 py-2.5">Client / Brand</th>
+                      <th className="px-3 py-2.5">Method</th>
+                      <th className="px-3 py-2.5">Amount</th>
+                      <th className="px-3 py-2.5">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70">
+                  <tbody className="divide-y divide-slate-100">
                     {dash.recentTransactions.map((t: any) => (
-                      <tr key={t.id}>
-                        <td className="py-2.5 pr-3 font-mono font-bold text-cyan-300">{t.transactionId}</td>
-                        <td className="py-2.5 pr-3">
-                          <div className="font-semibold text-white">{t.user?.email}</div>
-                          <div className="text-[11px] text-slate-400">{t.brand?.name}</div>
+                      <tr key={t.id} className="hover:bg-slate-50/70">
+                        <td className="px-3 py-3 font-mono font-bold text-blue-700">{t.transactionId}</td>
+                        <td className="px-3 py-3">
+                          <div className="font-semibold text-slate-900">{t.user?.email}</div>
+                          <div className="text-[11px] text-slate-500">{t.brand?.name}</div>
                         </td>
-                        <td className="py-2.5 pr-3 uppercase font-semibold">{t.gatewayCode}</td>
-                        <td className="py-2.5 pr-3 font-bold">৳{t.amount}</td>
-                        <td className="py-2.5">
-                          <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${t.status === 'COMPLETED' ? 'bg-emerald-900/60 text-emerald-300' : t.status === 'PENDING' ? 'bg-amber-900/60 text-amber-300' : 'bg-red-900/60 text-red-300'}`}>
+                        <td className="px-3 py-3 uppercase font-bold text-slate-700">{t.gatewayCode}</td>
+                        <td className="px-3 py-3 font-black text-slate-900">৳{t.amount}</td>
+                        <td className="px-3 py-3">
+                          <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${t.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' : t.status === 'PENDING' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>
                             {t.status}
                           </span>
                         </td>
@@ -484,34 +486,34 @@ export default function OwnerPanelPage() {
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h1 className="text-xl sm:text-2xl font-black">Client Accounts</h1>
-                <p className="text-xs text-slate-400">Create client accounts, inspect full overflow, or suspend access in 1 click</p>
+                <h1 className="text-xl sm:text-2xl font-black text-slate-900">Client Accounts</h1>
+                <p className="text-xs text-slate-500">Create client accounts, inspect full overflow, or suspend access in 1 click</p>
               </div>
               <button
                 onClick={() => setShowCreate(!showCreate)}
-                className="inline-flex items-center gap-2 rounded-xl bg-cyan-400 px-4 py-2.5 text-xs sm:text-sm font-black text-slate-950 hover:bg-cyan-300"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-sm hover:opacity-95"
               >
                 <UserPlus className="h-4 w-4" /> {showCreate ? 'Close Form' : 'Create New Client'}
               </button>
             </div>
 
             {showCreate && (
-              <form onSubmit={handleCreateClient} className="rounded-2xl border border-cyan-800/60 bg-slate-900 p-5 space-y-4">
-                <h3 className="text-sm font-bold text-cyan-300">Create Client Credentials</h3>
+              <form onSubmit={handleCreateClient} className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm space-y-4">
+                <h3 className="text-sm font-bold text-blue-700">Create Client Credentials</h3>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <input required placeholder="First Name" value={newClient.firstName} onChange={(e) => setNewClient({ ...newClient, firstName: e.target.value })} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" />
-                  <input required placeholder="Last Name" value={newClient.lastName} onChange={(e) => setNewClient({ ...newClient, lastName: e.target.value })} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" />
-                  <input required type="email" placeholder="Client Email" value={newClient.email} onChange={(e) => setNewClient({ ...newClient, email: e.target.value })} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" />
-                  <input required minLength={6} placeholder="Password (min 6 chars)" value={newClient.password} onChange={(e) => setNewClient({ ...newClient, password: e.target.value })} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" />
+                  <input required placeholder="First Name" value={newClient.firstName} onChange={(e) => setNewClient({ ...newClient, firstName: e.target.value })} className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:bg-white focus:border-blue-600 focus:outline-none" />
+                  <input required placeholder="Last Name" value={newClient.lastName} onChange={(e) => setNewClient({ ...newClient, lastName: e.target.value })} className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:bg-white focus:border-blue-600 focus:outline-none" />
+                  <input required type="email" placeholder="Client Email" value={newClient.email} onChange={(e) => setNewClient({ ...newClient, email: e.target.value })} className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:bg-white focus:border-blue-600 focus:outline-none" />
+                  <input required minLength={6} placeholder="Password (min 6 chars)" value={newClient.password} onChange={(e) => setNewClient({ ...newClient, password: e.target.value })} className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:bg-white focus:border-blue-600 focus:outline-none" />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <input placeholder="Phone (optional)" value={newClient.phone} onChange={(e) => setNewClient({ ...newClient, phone: e.target.value })} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" />
-                  <input placeholder="Initial Brand Name (optional)" value={newClient.brandName} onChange={(e) => setNewClient({ ...newClient, brandName: e.target.value })} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" />
-                  <input placeholder="Initial Domain (e.g. site.com)" value={newClient.brandDomain} onChange={(e) => setNewClient({ ...newClient, brandDomain: e.target.value })} className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" />
+                  <input placeholder="Phone (optional)" value={newClient.phone} onChange={(e) => setNewClient({ ...newClient, phone: e.target.value })} className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:bg-white focus:border-blue-600 focus:outline-none" />
+                  <input placeholder="Initial Brand Name (optional)" value={newClient.brandName} onChange={(e) => setNewClient({ ...newClient, brandName: e.target.value })} className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:bg-white focus:border-blue-600 focus:outline-none" />
+                  <input placeholder="Initial Domain (e.g. site.com)" value={newClient.brandDomain} onChange={(e) => setNewClient({ ...newClient, brandDomain: e.target.value })} className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm focus:bg-white focus:border-blue-600 focus:outline-none" />
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
-                  <input placeholder="Initial VPS IP Whitelist (optional, e.g. 13.140.68.149)" value={newClient.initialIp} onChange={(e) => setNewClient({ ...newClient, initialIp: e.target.value })} className="flex-1 min-w-[220px] rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm" />
-                  <button disabled={creating} className="rounded-xl bg-emerald-500 px-6 py-2.5 text-sm font-black text-slate-950 hover:bg-emerald-400 disabled:opacity-50">
+                  <input placeholder="Initial VPS IP Whitelist (optional, e.g. 13.140.68.149)" value={newClient.initialIp} onChange={(e) => setNewClient({ ...newClient, initialIp: e.target.value })} className="flex-1 min-w-[220px] rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-mono focus:bg-white focus:border-blue-600 focus:outline-none" />
+                  <button disabled={creating} className="rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50">
                     {creating ? 'Creating...' : 'Create Client'}
                   </button>
                 </div>
@@ -520,49 +522,49 @@ export default function OwnerPanelPage() {
 
             <div className="grid gap-4 md:grid-cols-2">
               {users.map((u) => (
-                <div key={u.id} className="rounded-2xl border border-slate-800 bg-slate-900 p-5 flex flex-col justify-between gap-4">
+                <div key={u.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs flex flex-col justify-between gap-4">
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-bold text-white text-base">{u.firstName} {u.lastName}</h3>
-                        <p className="text-xs text-cyan-300 font-mono">{u.email}</p>
+                        <h3 className="font-bold text-slate-900 text-base">{u.firstName} {u.lastName}</h3>
+                        <p className="text-xs text-blue-600 font-mono font-medium">{u.email}</p>
                       </div>
-                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-black ${u.status === 'ACTIVE' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-red-500/20 text-red-300 border border-red-500/30'}`}>
+                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${u.status === 'ACTIVE' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' : 'bg-red-100 text-red-700 border border-red-200'}`}>
                         {u.status}
                       </span>
                     </div>
                     <div className="mt-3 grid grid-cols-4 gap-2 text-center text-[11px]">
-                      <div className="rounded-xl bg-slate-950 p-2 border border-slate-800"><div className="font-black text-white">{u._count.brands}</div><div className="text-slate-500">Brands</div></div>
-                      <div className="rounded-xl bg-slate-950 p-2 border border-slate-800"><div className="font-black text-white">{u._count.walletSettings}</div><div className="text-slate-500">Numbers</div></div>
-                      <div className="rounded-xl bg-slate-950 p-2 border border-slate-800"><div className="font-black text-white">{u._count.devices}</div><div className="text-slate-500">Devices</div></div>
-                      <div className="rounded-xl bg-slate-950 p-2 border border-slate-800"><div className="font-black text-white">{u._count.transactions}</div><div className="text-slate-500">Tx</div></div>
+                      <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.brands}</div><div className="text-slate-500">Brands</div></div>
+                      <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.walletSettings}</div><div className="text-slate-500">Numbers</div></div>
+                      <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.devices}</div><div className="text-slate-500">Devices</div></div>
+                      <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.transactions}</div><div className="text-slate-500">Tx</div></div>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
+                  <div className="flex flex-wrap gap-2 pt-3 border-t border-slate-100">
                     <button
                       onClick={() => openInspector(u.id)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-cyan-500/15 border border-cyan-500/30 px-3 py-2 text-xs font-bold text-cyan-300 hover:bg-cyan-500/25"
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-50 border border-blue-200 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100"
                     >
                       <Eye className="h-3.5 w-3.5" /> Full Overflow
                     </button>
                     <button
                       onClick={() => toggleClientStatus(u)}
                       className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold ${
-                        u.status === 'ACTIVE' ? 'bg-red-500/20 text-red-300 hover:bg-red-500/30' : 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30'
+                        u.status === 'ACTIVE' ? 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100' : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
                       }`}
                     >
                       <Power className="h-3.5 w-3.5" /> {u.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
                     </button>
                     <button
                       onClick={() => { setResetTarget({ id: u.id, email: u.email }); setResetPass(''); }}
-                      className="inline-flex items-center gap-1 rounded-xl bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-700"
+                      className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200"
                     >
                       <KeyRound className="h-3.5 w-3.5" /> Password
                     </button>
                     <button
                       onClick={() => handleDeleteClient(u)}
-                      className="inline-flex items-center rounded-xl bg-slate-800 px-2.5 py-2 text-xs text-red-400 hover:bg-red-950"
+                      className="inline-flex items-center rounded-xl border border-red-200 bg-white px-2.5 py-2 text-xs text-red-600 hover:bg-red-50"
                       title="Delete Client"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -575,24 +577,24 @@ export default function OwnerPanelPage() {
         )}
 
         {tab === 'gateways' && (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-            <h2 className="text-base font-black">Global Payment Gateways</h2>
-            <p className="mt-1 text-xs text-slate-400">Turn any payment method ON or OFF globally across all clients</p>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <h2 className="text-base font-black text-slate-900">Global Payment Gateways</h2>
+            <p className="mt-1 text-xs text-slate-500">Turn any payment method ON or OFF globally across all clients</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {gateways.map((g) => (
                 <button
                   key={g.id}
                   onClick={() => toggleGateway(g.id)}
-                  className="flex items-center justify-between rounded-2xl bg-slate-950 px-4 py-3.5 border border-slate-800 hover:border-slate-700"
+                  className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3.5 border border-slate-200 hover:border-blue-300 transition"
                 >
                   <div className="flex items-center gap-3 text-left">
                     <span className="h-3 w-3 rounded-full" style={{ backgroundColor: g.accentColor }} />
                     <div>
-                      <div className="text-sm font-bold text-white">{g.name}</div>
+                      <div className="text-sm font-bold text-slate-900">{g.name}</div>
                       <div className="text-[11px] uppercase text-slate-500">{g.category}</div>
                     </div>
                   </div>
-                  {g.isActive ? <ToggleRight className="h-6 w-6 text-emerald-400" /> : <ToggleLeft className="h-6 w-6 text-slate-600" />}
+                  {g.isActive ? <ToggleRight className="h-6 w-6 text-emerald-500" /> : <ToggleLeft className="h-6 w-6 text-slate-400" />}
                 </button>
               ))}
             </div>
@@ -600,19 +602,19 @@ export default function OwnerPanelPage() {
         )}
 
         {tab === 'webhooks' && (
-          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-            <h2 className="text-base font-black">Global Webhook Delivery Logs</h2>
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <h2 className="text-base font-black text-slate-900">Global Webhook Delivery Logs</h2>
             <div className="mt-4 space-y-2 text-xs">
               {webhooks.length === 0 ? (
                 <p className="text-slate-500">No webhook deliveries yet.</p>
               ) : (
                 webhooks.map((w) => (
-                  <div key={w.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-950 px-4 py-3 border border-slate-800">
+                  <div key={w.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-4 py-3 border border-slate-200/80">
                     <div>
-                      <span className="font-bold text-white">{w.event}</span> · <span className="text-cyan-300">{w.session?.brand?.name}</span> · <span className="text-slate-400 break-all">{w.url}</span>
-                      {w.lastError && <div className="mt-1 text-red-400">{w.lastError}</div>}
+                      <span className="font-bold text-slate-900">{w.event}</span> · <span className="font-semibold text-blue-600">{w.session?.brand?.name}</span> · <span className="text-slate-500 break-all">{w.url}</span>
+                      {w.lastError && <div className="mt-1 text-red-600">{w.lastError}</div>}
                     </div>
-                    <span className={`rounded-full px-2.5 py-0.5 font-bold ${w.status === 'DELIVERED' ? 'bg-emerald-900/60 text-emerald-300' : w.status === 'FAILED' ? 'bg-red-900/60 text-red-300' : 'bg-amber-900/60 text-amber-300'}`}>
+                    <span className={`rounded-full px-2.5 py-0.5 font-bold ${w.status === 'DELIVERED' ? 'bg-emerald-100 text-emerald-700' : w.status === 'FAILED' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'}`}>
                       {w.status} ({w.attempts}x)
                     </span>
                   </div>
@@ -623,82 +625,103 @@ export default function OwnerPanelPage() {
         )}
 
         {tab === 'security' && (
-          <form onSubmit={handleChangeOwnerPassword} className="max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-4">
-            <h2 className="text-base font-black">Change Owner Password</h2>
-            <input type="password" required placeholder="Current Password" value={pwForm.currentPassword} onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm" />
-            <input type="password" required minLength={6} placeholder="New Password (min 6 chars)" value={pwForm.newPassword} onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm" />
-            <button className="w-full rounded-xl bg-cyan-400 py-2.5 text-sm font-black text-slate-950 hover:bg-cyan-300">Update Password</button>
+          <form onSubmit={handleChangeOwnerPassword} className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-4">
+            <h2 className="text-base font-black text-slate-900">Change Owner Password</h2>
+            <input type="password" required placeholder="Current Password" value={pwForm.currentPassword} onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })} className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm focus:bg-white focus:border-blue-600 focus:outline-none" />
+            <input type="password" required minLength={6} placeholder="New Password (min 6 chars)" value={pwForm.newPassword} onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })} className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm focus:bg-white focus:border-blue-600 focus:outline-none" />
+            <button className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white hover:bg-blue-700">Update Password</button>
           </form>
         )}
       </main>
 
+      {/* Mobile Bottom Nav */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white py-2 lg:hidden">
+        {([
+          ['overview', 'Home', LayoutDashboard],
+          ['clients', 'Clients', Users],
+          ['gateways', 'Gateways', Zap],
+          ['webhooks', 'Logs', Activity],
+          ['security', 'Security', Lock],
+        ] as [OwnerTab, string, any][]).map(([id, label, Icon]) => (
+          <button
+            key={id}
+            onClick={() => setTab(id)}
+            className={`flex flex-col items-center gap-0.5 px-2 py-1 text-[10px] font-bold ${
+              tab === id ? 'text-blue-600' : 'text-slate-500'
+            }`}
+          >
+            <Icon className="h-4 w-4" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+
       {/* Reset Client Password Modal */}
       {resetTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-          <form onSubmit={handleResetClientPassword} className="w-full max-w-sm rounded-3xl border border-slate-700 bg-slate-900 p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <form onSubmit={handleResetClientPassword} className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-white">Reset Client Password</h3>
+              <h3 className="font-bold text-slate-900">Reset Client Password</h3>
               <button type="button" onClick={() => setResetTarget(null)} className="text-slate-400"><X className="h-5 w-5" /></button>
             </div>
-            <p className="text-xs text-cyan-300 font-mono">{resetTarget.email}</p>
-            <input required minLength={6} placeholder="Enter new password" value={resetPass} onChange={(e) => setResetPass(e.target.value)} className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm" />
-            <button className="w-full rounded-xl bg-cyan-400 py-2.5 text-sm font-black text-slate-950">Save New Password</button>
+            <p className="text-xs text-blue-600 font-mono font-medium">{resetTarget.email}</p>
+            <input required minLength={6} placeholder="Enter new password" value={resetPass} onChange={(e) => setResetPass(e.target.value)} className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm focus:bg-white focus:border-blue-600 focus:outline-none" />
+            <button className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white hover:bg-blue-700">Save New Password</button>
           </form>
         </div>
       )}
 
       {/* Full Client Overflow Inspector Modal */}
       {(inspected || inspectLoading) && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 sm:p-4">
-          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-700 bg-slate-900 p-5 sm:p-6 space-y-5">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/55 backdrop-blur-xs sm:p-4">
+          <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xl space-y-5">
             {inspectLoading ? (
-              <div className="py-12 text-center text-sm text-slate-400">Loading full client overflow...</div>
+              <div className="py-12 text-center text-sm text-slate-500">Loading full client overflow...</div>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
                   <div>
-                    <h3 className="text-lg font-black text-white">{inspected.client.firstName} {inspected.client.lastName}</h3>
-                    <p className="text-xs text-cyan-300 font-mono">{inspected.client.email} · {inspected.client.status}</p>
+                    <h3 className="text-lg font-black text-slate-900">{inspected.client.firstName} {inspected.client.lastName}</h3>
+                    <p className="text-xs text-blue-600 font-mono">{inspected.client.email} · {inspected.client.status}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => toggleClientStatus(inspected.client)}
-                      className={`rounded-xl px-3.5 py-2 text-xs font-black ${inspected.client.status === 'ACTIVE' ? 'bg-red-500 text-white' : 'bg-emerald-500 text-slate-950'}`}
+                      className={`rounded-xl px-3.5 py-2 text-xs font-bold text-white ${inspected.client.status === 'ACTIVE' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
                     >
                       {inspected.client.status === 'ACTIVE' ? 'Suspend Account' : 'Activate Account'}
                     </button>
-                    <button onClick={() => setInspected(null)} className="rounded-xl bg-slate-800 p-2 text-slate-300"><X className="h-4 w-4" /></button>
+                    <button onClick={() => setInspected(null)} className="rounded-xl bg-slate-100 p-2 text-slate-600 hover:bg-slate-200"><X className="h-4 w-4" /></button>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                  <div className="rounded-xl bg-slate-950 p-3 border border-slate-800"><div className="text-slate-400">Today Vol</div><div className="mt-1 text-lg font-black text-emerald-400">৳{inspected.stats.todayVolume}</div></div>
-                  <div className="rounded-xl bg-slate-950 p-3 border border-slate-800"><div className="text-slate-400">Total Vol</div><div className="mt-1 text-lg font-black text-white">৳{inspected.stats.totalVolume}</div></div>
-                  <div className="rounded-xl bg-slate-950 p-3 border border-slate-800"><div className="text-slate-400">Brands</div><div className="mt-1 text-lg font-black text-cyan-300">{inspected.brands.length}</div></div>
-                  <div className="rounded-xl bg-slate-950 p-3 border border-slate-800"><div className="text-slate-400">Devices</div><div className="mt-1 text-lg font-black text-white">{inspected.devices.length}</div></div>
+                  <div className="rounded-xl bg-emerald-50 p-3 border border-emerald-200/70"><div className="text-emerald-700 font-semibold">Today Vol</div><div className="mt-1 text-lg font-black text-emerald-700">৳{inspected.stats.todayVolume}</div></div>
+                  <div className="rounded-xl bg-blue-50 p-3 border border-blue-200/70"><div className="text-blue-700 font-semibold">Total Vol</div><div className="mt-1 text-lg font-black text-blue-700">৳{inspected.stats.totalVolume}</div></div>
+                  <div className="rounded-xl bg-slate-50 p-3 border border-slate-200"><div className="text-slate-500 font-semibold">Brands</div><div className="mt-1 text-lg font-black text-slate-900">{inspected.brands.length}</div></div>
+                  <div className="rounded-xl bg-slate-50 p-3 border border-slate-200"><div className="text-slate-500 font-semibold">Devices</div><div className="mt-1 text-lg font-black text-slate-900">{inspected.devices.length}</div></div>
                 </div>
 
-                {/* Client Brands, VPS IPs & Wallets */}
                 <div className="space-y-3">
-                  <h4 className="flex items-center gap-2 text-xs font-bold uppercase text-cyan-300"><Globe className="h-4 w-4" /> Brands, Keys, VPS IPs & Payment Numbers</h4>
+                  <h4 className="flex items-center gap-2 text-xs font-bold uppercase text-blue-700"><Globe className="h-4 w-4" /> Brands, Keys, VPS IPs & Payment Numbers</h4>
                   {inspected.brands.map((b: any) => (
-                    <div key={b.id} className="rounded-2xl bg-slate-950 p-4 border border-slate-800 space-y-2.5 text-xs">
+                    <div key={b.id} className="rounded-2xl bg-slate-50 p-4 border border-slate-200 space-y-2.5 text-xs">
                       <div className="flex flex-wrap justify-between gap-2">
-                        <span className="font-bold text-white">{b.name} <span className="text-slate-400">({b.domain})</span></span>
-                        <button onClick={() => copy(b.apiKey, b.id)} className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2 py-1 font-mono text-[11px] text-cyan-300">
-                          {copiedId === b.id ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />} {b.apiKey}
+                        <span className="font-bold text-slate-900">{b.name} <span className="text-slate-500">({b.domain})</span></span>
+                        <button onClick={() => copy(b.apiKey, b.id)} className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-300 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-800">
+                          {copiedId === b.id ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />} {b.apiKey}
                         </button>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-slate-400">VPS IPs:</span>
+                        <span className="text-slate-500 font-semibold">VPS IPs:</span>
                         {b.allowedIps?.length > 0 ? b.allowedIps.map((ip: string) => (
-                          <span key={ip} className="rounded-md bg-emerald-950 border border-emerald-700 px-2 py-0.5 font-mono text-emerald-300">{ip}</span>
-                        )) : <span className="text-red-400 font-semibold">No IP whitelisted (API Blocked)</span>}
+                          <span key={ip} className="rounded-md bg-emerald-100 border border-emerald-300 px-2 py-0.5 font-mono font-bold text-emerald-800">{ip}</span>
+                        )) : <span className="text-red-600 font-bold">No IP whitelisted (API Blocked)</span>}
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Wallet className="h-3.5 w-3.5 text-slate-400" />
                         {b.walletSettings?.length > 0 ? b.walletSettings.map((w: any) => (
-                          <span key={w.id} className={`rounded-md px-2 py-0.5 border ${w.isActive ? 'bg-slate-900 border-slate-700 text-slate-200' : 'bg-red-950/40 border-red-900 text-red-400 line-through'}`}>
+                          <span key={w.id} className={`rounded-md px-2 py-0.5 border ${w.isActive ? 'bg-white border-slate-300 text-slate-800' : 'bg-red-50 border-red-200 text-red-500 line-through'}`}>
                             <b className="uppercase">{w.gatewayCode}</b> ({w.accountType}): {w.accountValue}
                           </span>
                         )) : <span className="text-slate-500">No numbers added</span>}
@@ -707,24 +730,23 @@ export default function OwnerPanelPage() {
                   ))}
                 </div>
 
-                {/* Devices & Recent SMS */}
                 <div className="grid gap-4 md:grid-cols-2">
-                  <div className="rounded-2xl bg-slate-950 p-4 border border-slate-800 space-y-2 text-xs">
-                    <h4 className="flex items-center gap-1.5 font-bold text-slate-300"><Smartphone className="h-4 w-4 text-cyan-400" /> Android Devices</h4>
+                  <div className="rounded-2xl bg-slate-50 p-4 border border-slate-200 space-y-2 text-xs">
+                    <h4 className="flex items-center gap-1.5 font-bold text-slate-800"><Smartphone className="h-4 w-4 text-blue-600" /> Android Devices</h4>
                     {inspected.devices.length === 0 ? <p className="text-slate-500">None</p> : inspected.devices.map((d: any) => (
-                      <div key={d.id} className="rounded-lg bg-slate-900 p-2.5 border border-slate-800">
-                        <div className="font-bold text-white">{d.name}</div>
-                        <div className="font-mono text-[11px] text-slate-400 break-all">{d.deviceKey}</div>
+                      <div key={d.id} className="rounded-lg bg-white p-2.5 border border-slate-200">
+                        <div className="font-bold text-slate-900">{d.name}</div>
+                        <div className="font-mono text-[11px] text-slate-500 break-all">{d.deviceKey}</div>
                       </div>
                     ))}
                   </div>
-                  <div className="rounded-2xl bg-slate-950 p-4 border border-slate-800 space-y-2 text-xs max-h-56 overflow-y-auto">
-                    <h4 className="font-bold text-slate-300">Recent SMS Pool ({inspected.smsLogs.length})</h4>
+                  <div className="rounded-2xl bg-slate-50 p-4 border border-slate-200 space-y-2 text-xs max-h-56 overflow-y-auto">
+                    <h4 className="font-bold text-slate-800">Recent SMS Pool ({inspected.smsLogs.length})</h4>
                     {inspected.smsLogs.length === 0 ? <p className="text-slate-500">No SMS received</p> : inspected.smsLogs.map((s: any) => (
-                      <div key={s.id} className="rounded-lg bg-slate-900 p-2 border border-slate-800">
+                      <div key={s.id} className="rounded-lg bg-white p-2 border border-slate-200">
                         <div className="flex justify-between font-bold">
-                          <span className="uppercase text-cyan-300">{s.detectedMethod || s.address} · {s.parsedTrxId || '-'} · ৳{s.parsedAmount ?? '?'}</span>
-                          <span className={s.status === 'MATCHED' ? 'text-emerald-400' : 'text-amber-400'}>{s.status}</span>
+                          <span className="uppercase text-blue-700">{s.detectedMethod || s.address} · {s.parsedTrxId || '-'} · ৳{s.parsedAmount ?? '?'}</span>
+                          <span className={s.status === 'MATCHED' ? 'text-emerald-600' : 'text-amber-600'}>{s.status}</span>
                         </div>
                       </div>
                     ))}

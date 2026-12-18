@@ -262,19 +262,19 @@ export default function ClientDashboardPage() {
             </div>
 
             {/* Quick Test Checkout */}
-            <div className="rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 p-5 sm:p-6 text-white shadow-lg">
-              <h2 className="text-base font-bold">Quick Checkout Tester</h2>
-              <p className="mt-1 text-xs text-slate-300">Generate a live checkout link for any of your brands without leaving the dashboard.</p>
+            <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-sky-50 to-blue-50 p-5 sm:p-6 shadow-2xs">
+              <h2 className="text-base font-black text-slate-900">Quick Checkout Tester</h2>
+              <p className="mt-1 text-xs text-slate-600">Generate a live checkout link for any of your brands without leaving the dashboard.</p>
               <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                <select value={testBrandId} onChange={(e) => setTestBrandId(e.target.value)} className="rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-xs sm:text-sm text-white">
+                <select value={testBrandId} onChange={(e) => setTestBrandId(e.target.value)} className="rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-900">
                   {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
                 </select>
-                <input type="number" value={testAmount} onChange={(e) => setTestAmount(e.target.value)} className="w-28 rounded-xl bg-slate-800 border border-slate-700 px-3 py-2 text-xs sm:text-sm text-white" />
-                <button onClick={handleTestPayment} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-400 px-4 py-2 text-xs sm:text-sm font-black text-slate-950 hover:bg-cyan-300">
+                <input type="number" value={testAmount} onChange={(e) => setTestAmount(e.target.value)} className="w-28 rounded-xl bg-white border border-slate-300 px-3 py-2 text-xs sm:text-sm text-slate-900" />
+                <button onClick={handleTestPayment} className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-xs hover:opacity-95">
                   <Send className="h-3.5 w-3.5" /> Create Link
                 </button>
                 {testPayUrl && (
-                  <a href={testPayUrl} target="_blank" className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-bold text-cyan-200 hover:bg-white/25">
+                  <a href={testPayUrl} target="_blank" className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-white px-3.5 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50">
                     Open Checkout <ExternalLink className="h-3.5 w-3.5" />
                   </a>
                 )}
