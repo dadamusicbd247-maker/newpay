@@ -11,14 +11,6 @@ class CreateDeviceDto {
   name!: string;
 }
 
-class ManualSmsDto {
-  @IsString()
-  address!: string;
-
-  @IsString()
-  message!: string;
-}
-
 @ApiTags('Android Devices & SMS Sync')
 @Controller()
 export class DevicesController {
@@ -88,13 +80,6 @@ export class DevicesController {
   @Get('merchant/sms-logs')
   listSmsLogs(@CurrentUser() user: AuthUser) {
     return this.devices.listSmsLogs(user.id);
-  }
-
-  @ApiBearerAuth()
-  @UseGuards(MerchantGuard)
-  @Post('merchant/sms-logs')
-  addManualSms(@CurrentUser() user: AuthUser, @Body() dto: ManualSmsDto) {
-    return this.devices.addManualSms(user.id, dto.address, dto.message);
   }
 
   @ApiBearerAuth()

@@ -66,7 +66,6 @@ export default function ClientDashboardPage() {
   const [ipInputs, setIpInputs] = useState<Record<string, string>>({});
   const [walletForm, setWalletForm] = useState({ brandId: '', gatewayCode: 'bkash', accountType: 'personal', accountValue: '', instructions: '' });
   const [deviceName, setDeviceName] = useState('');
-  const [smsForm, setSmsForm] = useState({ address: 'bKash', message: 'You have received Tk 100.00 from 01712345678. TrxID DEMO998877.' });
   const [testAmount, setTestAmount] = useState('100');
   const [testBrandId, setTestBrandId] = useState('');
   const [testPayUrl, setTestPayUrl] = useState('');
@@ -702,30 +701,28 @@ export default function ClientDashboardPage() {
             </div>
 
             <div className="space-y-4">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  runAction(() => apiFetch('/merchant/sms-logs', { method: 'POST', authRole: 'merchant', body: JSON.stringify(smsForm) }), 'SMS injected into pool!');
-                }}
-                className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3"
-              >
-                <h3 className="text-sm font-bold">Manual SMS Simulator</h3>
-                <input required value={smsForm.address} onChange={(e) => setSmsForm({ ...smsForm, address: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                <textarea required rows={3} value={smsForm.message} onChange={(e) => setSmsForm({ ...smsForm, message: e.target.value })} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-                <button className="w-full rounded-xl bg-blue-600 py-2.5 text-sm font-bold text-white hover:bg-blue-700">Inject SMS</button>
-              </form>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2 max-h-96 overflow-y-auto">
-                <h4 className="text-xs font-bold uppercase text-slate-500">Received SMS Pool ({smsLogs.length})</h4>
-                {smsLogs.map((s) => (
-                  <div key={s.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
-                    <div className="flex justify-between font-bold">
-                      <span className="uppercase">{s.detectedMethod || s.address} · {s.parsedTrxId || '-'} · ৳{s.parsedAmount ?? '?'}</span>
-                      <span className={s.status === 'MATCHED' ? 'text-emerald-600' : 'text-amber-600'}>{s.status}</span>
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2.5 max-h-[540px] overflow-y-auto">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-xs font-bold uppercase text-slate-500">Verified Received SMS Pool ({smsLogs.length})</h4>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                    <ShieldCheck className="h-3 w-3" /> Official MFS Only
+                  </span>
+                </div>
+                {smsLogs.length === 0 ? (
+                  <p className="py-6 text-center text-xs text-slate-500">
+                    No official payment SMS received yet. Connect your Android SMS app to auto-sync bKash, Nagad, Rocket &amp; Upay deposits.
+                  </p>
+                ) : (
+                  smsLogs.map((s) => (
+                    <div key={s.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
+                      <div className="flex justify-between font-bold">
+                        <span className="uppercase">{s.detectedMethod || s.address} · {s.parsedTrxId || '-'} · ৳{s.parsedAmount ?? '?'}</span>
+                        <span className={s.status === 'MATCHED' ? 'text-emerald-600' : 'text-amber-600'}>{s.status}</span>
+                      </div>
+                      <p className="mt-1 text-slate-600">{s.rawMessage}</p>
                     </div>
-                    <p className="mt-1 text-slate-600">{s.rawMessage}</p>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
           </div>

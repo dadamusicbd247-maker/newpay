@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import * as crypto from 'crypto';
@@ -208,33 +208,6 @@ export class DevicesService {
     );
 
     return { status: 1, code: 'QUEUED', message: 'Data queued successfully' };
-  }
-
-  /** Direct manual SMS insert for merchant dashboard & testing */
-  async addManualSms(userId: string, address: string, message: string) {
-    if (!message.trim()) throw new BadRequestException('Message is required');
-    const parsed = parseMfsSms(address, message);
-    if (!parsed.isOfficialSender) {
-      throw new BadRequestException('Sender must be an official MFS Sender ID (e.g. bKash, NAGAD, 16216, upay)');
-    }
-    if (!parsed.isIncomingCredit) {
-      throw new BadRequestException('Only incoming deposit SMS messages are accepted');
-    }
-    if (!parsed.trxId || parsed.amount === null) {
-      throw new BadRequestException('SMS must contain a valid TrxID and Tk/BDT amount');
-    }
-    return this.prisma.smsLog.create({
-      data: {
-        userId,
-        address: address.trim(),
-        rawMessage: message.trim(),
-        detectedMethod: parsed.detectedMethod,
-        parsedTrxId: parsed.trxId,
-        parsedAmount: parsed.amount,
-        senderNumber: parsed.senderNumber,
-        status: 'UNMATCHED',
-      },
-    });
   }
 
   async listSmsLogs(userId: string) {
