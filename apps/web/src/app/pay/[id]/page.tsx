@@ -75,7 +75,7 @@ export default function CheckoutPage() {
         <div className="bg-slate-950 px-6 py-5 text-white">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-cyan-400">SorolPay Secure Checkout</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-cyan-400">BijliPay Secure Checkout</p>
               <h1 className="mt-0.5 text-xl font-black">{session.brand.name}</h1>
             </div>
             <div className="text-right">

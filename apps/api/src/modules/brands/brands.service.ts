@@ -3,6 +3,22 @@ import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
 
+export interface ResolvedBrandAuth {
+  id: string;
+  userId: string;
+  name: string;
+  feeValue: number;
+  feeType: string;
+  currency: string;
+  logoUrl: string | null;
+  secretKey: string | null;
+  allowedIps: string[];
+  brandStatus: string;
+  userStatus: string;
+}
+
+const IP_REGEX = /^(?:(?:\d{1,3}\.){3}\d{1,3}|[a-fA-F0-9:]+)$/;
+
 @Injectable()
 export class BrandsService {
   constructor(
@@ -13,46 +29,114 @@ export class BrandsService {
   async listForUser(userId: string) {
     return this.prisma.brand.findMany({
       where: { userId },
-      include: { walletSettings: true, _count: { select: { transactions: true } } },
+      include: {
+        walletSettings: { orderBy: { createdAt: 'desc' } },
+        _count: { select: { transactions: true } },
+      },
       orderBy: { createdAt: 'desc' },
     });
   }
 
-  async create(userId: string, dto: { name: string; domain: string; feeValue?: number; feeType?: string; currency?: string; logoUrl?: string }) {
-    const plan = await this.prisma.userPlan.findFirst({
-      where: { userId, isActive: true, expiresAt: { gt: new Date() } },
-      orderBy: { expiresAt: 'desc' },
-    });
-    const count = await this.prisma.brand.count({ where: { userId } });
-    if (plan && count >= plan.maxBrands) {
-      throw new BadRequestException(`Your active plan allows up to ${plan.maxBrands} brands`);
+  async create(
+    userId: string,
+    dto: { name: string; domain: string; feeValue?: number; feeType?: string; currency?: string; logoUrl?: string; initialIp?: string },
+  ) {
+    const apiKey = 'bp_live_' + crypto.randomBytes(18).toString('hex');
+    const secretKey = 'bp_sec_' + crypto.randomBytes(24).toString('hex');
+    const allowedIps: string[] = [];
+    if (dto.initialIp && dto.initialIp.trim()) {
+      const cleanIp = dto.initialIp.trim().replace(/^::ffff:/, '');
+      if (!IP_REGEX.test(cleanIp)) throw new BadRequestException('Invalid VPS IP address format');
+      allowedIps.push(cleanIp);
     }
 
-    const apiKey = 'sp_live_' + crypto.randomBytes(20).toString('hex');
     return this.prisma.brand.create({
       data: {
         userId,
-        name: dto.name,
-        domain: dto.domain,
+        name: dto.name.trim(),
+        domain: dto.domain.trim(),
+        ip: allowedIps[0] ?? null,
         apiKey,
+        secretKey,
+        allowedIps,
         feeValue: dto.feeValue ?? 0,
         feeType: dto.feeType ?? 'percent',
         currency: dto.currency ?? 'BDT',
         logoUrl: dto.logoUrl,
       },
+      include: { walletSettings: true },
     });
+  }
+
+  async deleteBrand(userId: string, brandId: string) {
+    const brand = await this.prisma.brand.findFirst({ where: { id: brandId, userId } });
+    if (!brand) throw new NotFoundException('Brand not found');
+    await this.prisma.brand.delete({ where: { id: brandId } });
+    await this.redis.del(`brand:apikey:${brand.apiKey}`);
+    return { deleted: true };
   }
 
   async rotateKey(userId: string, brandId: string) {
     const brand = await this.prisma.brand.findFirst({ where: { id: brandId, userId } });
     if (!brand) throw new NotFoundException('Brand not found');
     const oldKey = brand.apiKey;
-    const newKey = 'sp_live_' + crypto.randomBytes(20).toString('hex');
+    const newKey = 'bp_live_' + crypto.randomBytes(18).toString('hex');
     const updated = await this.prisma.brand.update({
       where: { id: brandId },
       data: { apiKey: newKey },
     });
     await this.redis.del(`brand:apikey:${oldKey}`);
+    return updated;
+  }
+
+  async generateSecretKey(userId: string, brandId: string) {
+    const brand = await this.prisma.brand.findFirst({ where: { id: brandId, userId } });
+    if (!brand) throw new NotFoundException('Brand not found');
+    const newSecret = 'bp_sec_' + crypto.randomBytes(24).toString('hex');
+    const updated = await this.prisma.brand.update({
+      where: { id: brandId },
+      data: { secretKey: newSecret },
+    });
+    await this.redis.del(`brand:apikey:${brand.apiKey}`);
+    return updated;
+  }
+
+  async addAllowedIp(userId: string, brandId: string, rawIp: string) {
+    const brand = await this.prisma.brand.findFirst({ where: { id: brandId, userId } });
+    if (!brand) throw new NotFoundException('Brand not found');
+
+    const cleanIp = String(rawIp || '').trim().replace(/^::ffff:/, '');
+    if (!cleanIp || !IP_REGEX.test(cleanIp)) {
+      throw new BadRequestException('Please enter a valid IPv4 or IPv6 address (e.g. 13.140.68.149)');
+    }
+
+    const current = Array.isArray(brand.allowedIps) ? brand.allowedIps : [];
+    if (current.includes(cleanIp)) {
+      return brand;
+    }
+
+    const updated = await this.prisma.brand.update({
+      where: { id: brandId },
+      data: {
+        allowedIps: [...current, cleanIp],
+        ip: cleanIp,
+      },
+    });
+    await this.redis.del(`brand:apikey:${brand.apiKey}`);
+    return updated;
+  }
+
+  async removeAllowedIp(userId: string, brandId: string, rawIp: string) {
+    const brand = await this.prisma.brand.findFirst({ where: { id: brandId, userId } });
+    if (!brand) throw new NotFoundException('Brand not found');
+
+    const cleanIp = String(rawIp || '').trim().replace(/^::ffff:/, '');
+    const next = (brand.allowedIps || []).filter((ip) => ip !== cleanIp);
+    const updated = await this.prisma.brand.update({
+      where: { id: brandId },
+      data: { allowedIps: next, ip: next[0] ?? null },
+    });
+    await this.redis.del(`brand:apikey:${brand.apiKey}`);
     return updated;
   }
 
@@ -73,8 +157,8 @@ export class BrandsService {
         },
       },
       update: {
-        accountValue: dto.accountValue,
-        instructions: dto.instructions,
+        accountValue: dto.accountValue.trim(),
+        instructions: dto.instructions?.trim() || null,
         category: dto.category,
         isActive: dto.isActive ?? true,
       },
@@ -84,24 +168,49 @@ export class BrandsService {
         gatewayCode: dto.gatewayCode,
         category: dto.category,
         accountType: dto.accountType || 'personal',
-        accountValue: dto.accountValue,
-        instructions: dto.instructions,
+        accountValue: dto.accountValue.trim(),
+        instructions: dto.instructions?.trim() || null,
         isActive: dto.isActive ?? true,
       },
     });
   }
 
-  async resolveByApiKey(apiKey: string) {
+  async toggleWallet(userId: string, walletId: string) {
+    const w = await this.prisma.userWalletSetting.findFirst({ where: { id: walletId, userId } });
+    if (!w) throw new NotFoundException('Wallet not found');
+    return this.prisma.userWalletSetting.update({
+      where: { id: walletId },
+      data: { isActive: !w.isActive },
+    });
+  }
+
+  async deleteWallet(userId: string, walletId: string) {
+    const w = await this.prisma.userWalletSetting.findFirst({ where: { id: walletId, userId } });
+    if (!w) throw new NotFoundException('Wallet not found');
+    await this.prisma.userWalletSetting.delete({ where: { id: walletId } });
+    return { deleted: true };
+  }
+
+  async invalidateUserBrandCaches(userId: string) {
+    const brands = await this.prisma.brand.findMany({ where: { userId }, select: { apiKey: true } });
+    for (const b of brands) {
+      await this.redis.del(`brand:apikey:${b.apiKey}`);
+    }
+  }
+
+  async resolveByApiKey(apiKey: string): Promise<ResolvedBrandAuth | null> {
+    if (!apiKey) return null;
     const cacheKey = `brand:apikey:${apiKey}`;
-    const cached = await this.redis.getJson<{ id: string; userId: string; name: string; feeValue: number; feeType: string; currency: string; logoUrl: string | null }>(cacheKey);
+    const cached = await this.redis.getJson<ResolvedBrandAuth>(cacheKey);
     if (cached) return cached;
 
     const brand = await this.prisma.brand.findFirst({
-      where: { apiKey, status: 'ACTIVE', user: { status: 'ACTIVE' } },
+      where: { apiKey },
+      include: { user: { select: { status: true } } },
     });
     if (!brand) return null;
 
-    const value = {
+    const value: ResolvedBrandAuth = {
       id: brand.id,
       userId: brand.userId,
       name: brand.name,
@@ -109,8 +218,12 @@ export class BrandsService {
       feeType: brand.feeType,
       currency: brand.currency,
       logoUrl: brand.logoUrl,
+      secretKey: brand.secretKey,
+      allowedIps: brand.allowedIps || [],
+      brandStatus: brand.status,
+      userStatus: brand.user.status,
     };
-    await this.redis.setJson(cacheKey, value, 120);
+    await this.redis.setJson(cacheKey, value, 60);
     return value;
   }
 }

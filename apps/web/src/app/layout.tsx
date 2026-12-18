@@ -1,15 +1,21 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'SorolPay v2 — Automated Payment Gateway',
-  description: 'Next-generation automated MFS, Bank & Crypto payment gateway powered by NestJS, PostgreSQL & Redis BullMQ.',
+  title: 'BijliPay — Automated Payment Gateway',
+  description: 'Secure automated MFS & Bank payment gateway with mandatory VPS IP whitelist, Secret Key auth, and Redis BullMQ webhooks.',
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  maximumScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen antialiased">{children}</body>
+      <body className="min-h-screen antialiased bg-slate-50 text-slate-900">{children}</body>
     </html>
   );
 }

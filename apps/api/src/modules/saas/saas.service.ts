@@ -94,14 +94,20 @@ export class SaasService {
   async payInvoice(slug: string, returnBaseUrl: string) {
     const inv = await this.prisma.invoice.findUnique({ where: { slug }, include: { brand: true } });
     if (!inv || !inv.isActive) throw new NotFoundException('Invoice not found');
-    return this.payments.createPayment(inv.brand.apiKey, {
-      cus_name: inv.customerName,
-      cus_email: inv.customerEmail,
-      amount: Number(inv.amount),
-      success_url: `${returnBaseUrl}/invoice/${inv.slug}?status=success`,
-      cancel_url: `${returnBaseUrl}/invoice/${inv.slug}?status=cancel`,
-      metadata: { invoiceSlug: inv.slug },
-    });
+    return this.payments.createPayment(
+      inv.brand.apiKey,
+      inv.brand.secretKey || '',
+      'invoice-internal',
+      {
+        cus_name: inv.customerName,
+        cus_email: inv.customerEmail,
+        amount: Number(inv.amount),
+        success_url: `${returnBaseUrl}/invoice/${inv.slug}?status=success`,
+        cancel_url: `${returnBaseUrl}/invoice/${inv.slug}?status=cancel`,
+        metadata: { invoiceSlug: inv.slug },
+      },
+      true,
+    );
   }
 
   async listPlans(userId: string) {

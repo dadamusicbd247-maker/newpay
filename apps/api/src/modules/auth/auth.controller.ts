@@ -1,6 +1,6 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsString, MinLength } from 'class-validator';
 import { Request } from 'express';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './auth.guards';
@@ -15,20 +15,14 @@ class LoginDto {
   password!: string;
 }
 
-class SignupDto extends LoginDto {
+class ChangePasswordDto {
   @IsString()
-  firstName!: string;
+  @MinLength(5)
+  currentPassword!: string;
 
   @IsString()
-  lastName!: string;
-
-  @IsOptional()
-  @IsString()
-  phone?: string;
-
-  @IsOptional()
-  @IsString()
-  referralCode?: string;
+  @MinLength(6)
+  newPassword!: string;
 }
 
 @ApiTags('Auth')
@@ -37,8 +31,8 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('signup')
-  signup(@Body() dto: SignupDto) {
-    return this.authService.merchantSignup(dto);
+  signup() {
+    throw new ForbiddenException('Public registration is disabled. Please contact the Owner to receive your account credentials.');
   }
 
   @Post('login')
@@ -56,5 +50,12 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.authService.getProfile(user.id, user.role);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @Post('change-password')
+  changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
+    return this.authService.changePassword(user.id, user.role, dto.currentPassword, dto.newPassword);
   }
 }

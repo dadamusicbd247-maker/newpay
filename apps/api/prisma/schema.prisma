@@ -180,21 +180,23 @@ model PaymentGateway {
 }
 
 model Brand {
-  id        String        @id @default(cuid())
-  userId    String
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  domain    String
-  ip        String?
-  apiKey    String        @unique
-  logoUrl   String?
-  feeValue  Decimal       @default(0) @db.Decimal(10, 2)
-  feeType   String        @default("percent") // percent | flat
-  currency  String        @default("BDT")
-  meta      Json          @default("{}")
-  status    AccountStatus @default(ACTIVE)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  domain     String
+  ip         String?
+  apiKey     String        @unique
+  secretKey  String?
+  allowedIps String[]      @default([])
+  logoUrl    String?
+  feeValue   Decimal       @default(0) @db.Decimal(10, 2)
+  feeType    String        @default("percent") // percent | flat
+  currency   String        @default("BDT")
+  meta       Json          @default("{}")
+  status     AccountStatus @default(ACTIVE)
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
 
   walletSettings  UserWalletSetting[]
   paymentSessions PaymentSession[]

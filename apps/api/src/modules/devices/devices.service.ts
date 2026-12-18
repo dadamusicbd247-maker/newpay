@@ -44,9 +44,13 @@ export class DevicesService {
         status: 'ACTIVE',
         userEmail: { equals: cleanEmail, mode: 'insensitive' },
       },
+      include: { user: { select: { status: true } } },
     });
     if (!device) {
       return { status: '0', message: 'Invalid Merchant Email or Device Key' };
+    }
+    if (device.user.status !== 'ACTIVE') {
+      return { status: '0', message: 'Account is suspended by Owner' };
     }
 
     await this.prisma.device.update({

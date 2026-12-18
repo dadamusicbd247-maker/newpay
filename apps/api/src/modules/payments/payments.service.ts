@@ -1,10 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { InjectQueue } from '@nestjs/bullmq';
 import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
-import { BrandsService } from '../brands/brands.service';
+import { BrandsService, ResolvedBrandAuth } from '../brands/brands.service';
 
 @Injectable()
 export class PaymentsService {
@@ -16,7 +16,7 @@ export class PaymentsService {
   ) {}
 
   private generateTrxId(): string {
-    return 'SP' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(3).toString('hex').toUpperCase();
+    return 'BP' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(3).toString('hex').toUpperCase();
   }
 
   private async enqueueWebhook(
@@ -24,6 +24,7 @@ export class PaymentsService {
     webhookUrl: string | null | undefined,
     event: string,
     payload: Record<string, unknown>,
+    secretKey?: string | null,
   ) {
     if (!webhookUrl) return;
     const delivery = await this.prisma.webhookDelivery.create({
@@ -37,7 +38,7 @@ export class PaymentsService {
     });
     await this.webhookQueue.add(
       'deliver-webhook',
-      { deliveryId: delivery.id, url: webhookUrl, payload },
+      { deliveryId: delivery.id, url: webhookUrl, payload, secretKey },
       {
         attempts: 5,
         backoff: { type: 'exponential', delay: 5000 },
@@ -47,9 +48,62 @@ export class PaymentsService {
     );
   }
 
-  /** Legacy-compatible POST /api/payment/create */
+  /**
+   * Enforces 3-layer security:
+   * 1. Active Client + Active Brand API-KEY
+   * 2. Secret Key (X-SECRET-KEY)
+   * 3. Mandatory VPS IP Whitelist
+   */
+  private async authorizeBrandRequest(
+    apiKey: string,
+    secretKey: string,
+    callerIp: string,
+    bypassSecurity = false,
+  ): Promise<ResolvedBrandAuth> {
+    const brand = await this.brands.resolveByApiKey(apiKey);
+    if (!brand) {
+      throw new UnauthorizedException({ status: 0, message: 'Invalid API-KEY.' });
+    }
+    if (brand.userStatus !== 'ACTIVE' || brand.brandStatus !== 'ACTIVE') {
+      throw new ForbiddenException({ status: 0, message: 'Merchant account or brand is suspended by Owner.' });
+    }
+
+    if (!bypassSecurity) {
+      // Layer 2: Secret Key validation (required whenever brand has a secretKey configured)
+      if (brand.secretKey) {
+        const providedSecret = String(secretKey || '').trim();
+        if (!providedSecret || providedSecret !== brand.secretKey) {
+          throw new UnauthorizedException({
+            status: 0,
+            message: 'Invalid or missing Secret Key (send X-SECRET-KEY header).',
+          });
+        }
+      }
+
+      // Layer 3: Mandatory VPS IP Whitelist
+      const allowed = Array.isArray(brand.allowedIps) ? brand.allowedIps : [];
+      if (allowed.length === 0) {
+        throw new ForbiddenException({
+          status: 0,
+          message: `No VPS IP is whitelisted for brand "${brand.name}". Add your server IP (${callerIp || 'unknown'}) in dashboard first.`,
+        });
+      }
+      if (!callerIp || !allowed.includes(callerIp)) {
+        throw new ForbiddenException({
+          status: 0,
+          message: `Access denied: VPS IP (${callerIp || 'unknown'}) is not whitelisted for this brand.`,
+        });
+      }
+    }
+
+    return brand;
+  }
+
+  /** POST /api/payment/create */
   async createPayment(
     apiKey: string,
+    secretKey: string,
+    callerIp: string,
     dto: {
       cus_name?: string;
       cus_email?: string;
@@ -60,11 +114,9 @@ export class PaymentsService {
       return_type?: string;
       metadata?: Record<string, unknown>;
     },
+    bypassSecurity = false,
   ) {
-    const brand = await this.brands.resolveByApiKey(apiKey);
-    if (!brand) {
-      throw new UnauthorizedException({ status: 0, message: 'Invalid API Request.' });
-    }
+    const brand = await this.authorizeBrandRequest(apiKey, secretKey, callerIp, bypassSecurity);
 
     const amount = Number(dto.amount);
     if (!amount || Number.isNaN(amount) || amount <= 0 || amount > 1_000_000 || !dto.success_url || !dto.cancel_url) {
@@ -98,7 +150,7 @@ export class PaymentsService {
       },
     });
 
-    const checkoutBase = this.config.get<string>('CHECKOUT_BASE_URL', 'http://localhost:3000/pay');
+    const checkoutBase = this.config.get<string>('CHECKOUT_BASE_URL', 'https://bijliplay.online/pay');
     return {
       status: 1,
       message: 'Payment Link',
@@ -108,12 +160,29 @@ export class PaymentsService {
     };
   }
 
-  /** Legacy-compatible POST /api/payment/verify */
-  async verifyPayment(apiKey: string, transactionId: string) {
-    const brand = await this.brands.resolveByApiKey(apiKey);
-    if (!brand) {
-      throw new UnauthorizedException({ status: 0, message: 'Invalid API Request.' });
-    }
+  /** Authenticated Client Quick Test Payment from Dashboard */
+  async createMerchantTestPayment(userId: string, brandId: string, amount: number, originUrl: string) {
+    const brand = await this.prisma.brand.findFirst({ where: { id: brandId, userId } });
+    if (!brand) throw new NotFoundException('Brand not found');
+    const cleanOrigin = (originUrl || this.config.get<string>('WEB_URL', 'https://bijliplay.online')).replace(/\/+$/, '');
+    return this.createPayment(
+      brand.apiKey,
+      brand.secretKey || '',
+      'dashboard-test',
+      {
+        cus_name: 'Test Customer',
+        cus_email: 'test@bijliplay.online',
+        amount,
+        success_url: `${cleanOrigin}/dashboard?paid=1`,
+        cancel_url: `${cleanOrigin}/dashboard?cancel=1`,
+      },
+      true,
+    );
+  }
+
+  /** POST /api/payment/verify */
+  async verifyPayment(apiKey: string, secretKey: string, callerIp: string, transactionId: string) {
+    const brand = await this.authorizeBrandRequest(apiKey, secretKey, callerIp, false);
     if (!transactionId) {
       throw new BadRequestException({ status: 0, message: 'Required field missing' });
     }
@@ -152,6 +221,7 @@ export class PaymentsService {
     const session = await this.prisma.paymentSession.findUnique({
       where: { id: sessionId },
       include: {
+        user: { select: { status: true } },
         brand: {
           include: {
             walletSettings: { where: { isActive: true } },
@@ -161,11 +231,15 @@ export class PaymentsService {
       },
     });
     if (!session) throw new NotFoundException('Payment session not found');
+    if (session.user.status !== 'ACTIVE' || session.brand.status !== 'ACTIVE') {
+      throw new ForbiddenException('Merchant account is currently suspended.');
+    }
 
     const gateways = await this.prisma.paymentGateway.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: 'asc' },
     });
+    const activeGatewayCodes = new Set(gateways.map((g) => g.code));
 
     return {
       id: session.id,
@@ -185,19 +259,21 @@ export class PaymentsService {
         logoUrl: session.brand.logoUrl,
         domain: session.brand.domain,
       },
-      wallets: session.brand.walletSettings.map((w) => {
-        const gw = gateways.find((g) => g.code === w.gatewayCode);
-        return {
-          id: w.id,
-          gatewayCode: w.gatewayCode,
-          gatewayName: gw?.name || w.gatewayCode.toUpperCase(),
-          accentColor: gw?.accentColor || '#2563EB',
-          category: w.category,
-          accountType: w.accountType,
-          accountValue: w.accountValue,
-          instructions: w.instructions,
-        };
-      }),
+      wallets: session.brand.walletSettings
+        .filter((w) => activeGatewayCodes.has(w.gatewayCode))
+        .map((w) => {
+          const gw = gateways.find((g) => g.code === w.gatewayCode);
+          return {
+            id: w.id,
+            gatewayCode: w.gatewayCode,
+            gatewayName: gw?.name || w.gatewayCode.toUpperCase(),
+            accentColor: gw?.accentColor || '#2563EB',
+            category: w.category,
+            accountType: w.accountType,
+            accountValue: w.accountValue,
+            instructions: w.instructions,
+          };
+        }),
       transaction: session.transaction
         ? {
             gatewayCode: session.transaction.gatewayCode,
@@ -210,7 +286,7 @@ export class PaymentsService {
 
   /**
    * Customer submits TrxID or Bank Reference at checkout.
-   * Uses PostgreSQL SERIALIZABLE/FOR UPDATE row locking to guarantee zero double-spend!
+   * Uses PostgreSQL FOR UPDATE SKIP LOCKED atomic locking to prevent double-spend.
    */
   async submitCheckout(
     sessionId: string,
@@ -223,9 +299,12 @@ export class PaymentsService {
 
     const session = await this.prisma.paymentSession.findUnique({
       where: { id: sessionId },
-      include: { brand: true },
+      include: { brand: true, user: { select: { status: true } } },
     });
     if (!session) throw new NotFoundException('Payment session not found');
+    if (session.user.status !== 'ACTIVE' || session.brand.status !== 'ACTIVE') {
+      throw new ForbiddenException('Merchant account is currently suspended.');
+    }
     if (session.status === 'COMPLETED') {
       throw new BadRequestException('This payment has already been completed');
     }
@@ -233,9 +312,8 @@ export class PaymentsService {
       throw new BadRequestException('This payment session has expired');
     }
 
-    // BANK TRANSFER FLOW -> Pending manual review
     if (dto.category === 'bank') {
-      const result = await this.prisma.$transaction(async (tx) => {
+      await this.prisma.$transaction(async (tx) => {
         await tx.bankProof.create({
           data: {
             sessionId: session.id,
@@ -268,10 +346,8 @@ export class PaymentsService {
           where: { id: session.id },
           data: { status: 'PENDING' },
         });
-        return true;
       });
 
-      void result;
       const payload = {
         paymentMethod: dto.gatewayCode,
         transactionId: session.transactionId,
@@ -280,7 +356,7 @@ export class PaymentsService {
         paymentFee: Number(session.feeAmount),
         status: 'pending',
       };
-      await this.enqueueWebhook(session.id, session.webhookUrl, 'payment.pending', payload);
+      await this.enqueueWebhook(session.id, session.webhookUrl, 'payment.pending', payload, session.brand.secretKey);
 
       return {
         status: 'pending',
@@ -289,11 +365,8 @@ export class PaymentsService {
       };
     }
 
-    // MOBILE BANKING (MFS) ATOMIC SMS MATCHING WITH POSTGRESQL FOR UPDATE ROW LOCK
     const totalExpected = Number(session.totalAmount);
-
     const matched = await this.prisma.$transaction(async (tx) => {
-      // Lock matching unmatched SMS row exclusively in PostgreSQL
       const rows = await tx.$queryRaw<Array<{ id: string; rawMessage: string; parsedAmount: any }>>`
         SELECT id, "rawMessage", "parsedAmount"
         FROM "SmsLog"
@@ -320,13 +393,11 @@ export class PaymentsService {
         };
       }
 
-      // Mark SMS as MATCHED atomically
       await tx.smsLog.update({
         where: { id: sms.id },
         data: { status: 'MATCHED', matchedTxId: session.transactionId },
       });
 
-      // Create Completed Transaction
       await tx.transaction.create({
         data: {
           sessionId: session.id,
@@ -343,7 +414,6 @@ export class PaymentsService {
         },
       });
 
-      // Update Payment Session
       await tx.paymentSession.update({
         where: { id: session.id },
         data: { status: 'COMPLETED' },
@@ -353,13 +423,19 @@ export class PaymentsService {
     });
 
     if (!matched.ok) {
-      await this.enqueueWebhook(session.id, session.webhookUrl, 'payment.failed', {
-        paymentMethod: dto.gatewayCode,
-        transactionId: session.transactionId,
-        paymentAmount: Number(session.amount),
-        paymentFee: Number(session.feeAmount),
-        status: 'failed',
-      });
+      await this.enqueueWebhook(
+        session.id,
+        session.webhookUrl,
+        'payment.failed',
+        {
+          paymentMethod: dto.gatewayCode,
+          transactionId: session.transactionId,
+          paymentAmount: Number(session.amount),
+          paymentFee: Number(session.feeAmount),
+          status: 'failed',
+        },
+        session.brand.secretKey,
+      );
       throw new BadRequestException(matched.reason);
     }
 
@@ -371,7 +447,7 @@ export class PaymentsService {
       paymentFee: Number(session.feeAmount),
       status: 'completed',
     };
-    await this.enqueueWebhook(session.id, session.webhookUrl, 'payment.completed', payload);
+    await this.enqueueWebhook(session.id, session.webhookUrl, 'payment.completed', payload, session.brand.secretKey);
 
     return {
       status: 'completed',
@@ -380,11 +456,10 @@ export class PaymentsService {
     };
   }
 
-  /** Merchant approves/rejects pending bank proof */
   async reviewBankProof(userId: string, proofId: string, approve: boolean) {
     const proof = await this.prisma.bankProof.findFirst({
       where: { id: proofId, userId },
-      include: { session: true },
+      include: { session: { include: { brand: true } } },
     });
     if (!proof) throw new NotFoundException('Bank proof not found');
 
@@ -404,13 +479,19 @@ export class PaymentsService {
       });
     });
 
-    await this.enqueueWebhook(proof.sessionId, proof.session.webhookUrl, approve ? 'payment.completed' : 'payment.failed', {
-      paymentMethod: proof.gatewayCode,
-      transactionId: proof.session.transactionId,
-      paymentAmount: Number(proof.session.amount),
-      paymentFee: Number(proof.session.feeAmount),
-      status: approve ? 'completed' : 'failed',
-    });
+    await this.enqueueWebhook(
+      proof.sessionId,
+      proof.session.webhookUrl,
+      approve ? 'payment.completed' : 'payment.failed',
+      {
+        paymentMethod: proof.gatewayCode,
+        transactionId: proof.session.transactionId,
+        paymentAmount: Number(proof.session.amount),
+        paymentFee: Number(proof.session.feeAmount),
+        status: approve ? 'completed' : 'failed',
+      },
+      proof.session.brand.secretKey,
+    );
 
     return { id: proof.id, status: newStatus };
   }
@@ -445,6 +526,7 @@ export class PaymentsService {
   async resendWebhook(userId: string, deliveryId: string) {
     const delivery = await this.prisma.webhookDelivery.findFirst({
       where: { id: deliveryId, session: { userId } },
+      include: { session: { include: { brand: true } } },
     });
     if (!delivery) throw new NotFoundException('Webhook delivery not found');
 
@@ -454,7 +536,12 @@ export class PaymentsService {
     });
     await this.webhookQueue.add(
       'deliver-webhook',
-      { deliveryId: delivery.id, url: delivery.url, payload: delivery.payload as Record<string, unknown> },
+      {
+        deliveryId: delivery.id,
+        url: delivery.url,
+        payload: delivery.payload as Record<string, unknown>,
+        secretKey: delivery.session.brand.secretKey,
+      },
       { attempts: 5, backoff: { type: 'exponential', delay: 5000 } },
     );
     return { queued: true, deliveryId: delivery.id };

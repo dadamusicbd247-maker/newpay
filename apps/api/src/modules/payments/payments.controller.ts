@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Headers, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiHeader, ApiTags } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsNumber, IsOptional, IsString } from 'class-validator';
+import { Request } from 'express';
 import { MerchantGuard } from '../auth/auth.guards';
 import { AuthUser, CurrentUser } from '../auth/current-user.decorator';
 import { PaymentsService } from './payments.service';
@@ -25,45 +26,76 @@ class ReviewBankDto {
   approve!: boolean;
 }
 
+class TestPaymentDto {
+  @IsString()
+  brandId!: string;
+
+  @IsNumber()
+  amount!: number;
+
+  @IsOptional()
+  @IsString()
+  originUrl?: string;
+}
+
+function extractCallerIp(req: Request): string {
+  const cfIp = String(req.headers['cf-connecting-ip'] || '').trim();
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  const realIp = String(req.headers['x-real-ip'] || '').trim();
+  const raw = cfIp || fwd || realIp || req.ip || req.socket?.remoteAddress || '';
+  return raw.replace(/^::ffff:/, '').trim();
+}
+
 @ApiTags('Payments & Checkout')
 @Controller()
 export class PaymentsController {
   constructor(private readonly payments: PaymentsService) {}
 
-  /** Legacy + v2 Payment Creation */
   @ApiHeader({ name: 'API-KEY', required: true })
+  @ApiHeader({ name: 'X-SECRET-KEY', required: true })
   @Post('api/payment/create')
   createPayment(
     @Headers('api-key') headerKey: string,
+    @Headers('x-secret-key') headerSecret: string,
     @Query('api_key') queryKey: string,
     @Body() body: any,
+    @Req() req: Request,
   ) {
     const apiKey = body?.api_key || queryKey || headerKey || '';
-    return this.payments.createPayment(apiKey, body);
+    const secretKey = headerSecret || body?.secret_key || '';
+    return this.payments.createPayment(apiKey, secretKey, extractCallerIp(req), body);
   }
 
-  /** Legacy + v2 Payment Verification */
   @ApiHeader({ name: 'API-KEY', required: true })
+  @ApiHeader({ name: 'X-SECRET-KEY', required: true })
   @Post('api/payment/verify')
   verifyPayment(
     @Headers('api-key') headerKey: string,
+    @Headers('x-secret-key') headerSecret: string,
     @Query('api_key') queryKey: string,
     @Body() body: any,
+    @Req() req: Request,
   ) {
     const apiKey = body?.api_key || queryKey || headerKey || '';
-    return this.payments.verifyPayment(apiKey, body?.transaction_id);
+    const secretKey = headerSecret || body?.secret_key || '';
+    return this.payments.verifyPayment(apiKey, secretKey, extractCallerIp(req), body?.transaction_id);
   }
 
-  /** Public Checkout Session Data */
   @Get('api/checkout/:id')
   getCheckout(@Param('id') id: string) {
     return this.payments.getCheckoutSession(id);
   }
 
-  /** Public Checkout Submission */
   @Post('api/checkout/:id/submit')
   submitCheckout(@Param('id') id: string, @Body() dto: SubmitCheckoutDto) {
     return this.payments.submitCheckout(id, dto);
+  }
+
+  @ApiBearerAuth()
+  @UseGuards(MerchantGuard)
+  @Post('merchant/test-payment')
+  createTestPayment(@CurrentUser() user: AuthUser, @Body() dto: TestPaymentDto) {
+    return this.payments.createMerchantTestPayment(user.id, dto.brandId, dto.amount, dto.originUrl || '');
   }
 
   @ApiBearerAuth()

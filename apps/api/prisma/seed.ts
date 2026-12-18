@@ -135,21 +135,33 @@ async function main() {
     });
   }
 
-  // 6. Demo Brand
+  // 6. Demo Brand (with default secret key & AkSpin VPS IP whitelisted for immediate testing)
   const demoBrand = await prisma.brand.upsert({
     where: { apiKey: 'demo_brand_key_123456' },
     update: {},
     create: {
       userId: demoUser.id,
-      name: 'SorolPay Demo Store',
-      domain: 'localhost',
-      ip: '127.0.0.1',
+      name: 'BijliPay Demo Store',
+      domain: 'akspin.com',
+      ip: '13.140.68.149',
       apiKey: 'demo_brand_key_123456',
+      secretKey: 'bp_sec_demo_secret_key_123456',
+      allowedIps: ['13.140.68.149'],
       feeValue: 0,
       feeType: 'percent',
       currency: 'BDT',
     },
   });
+  // Ensure existing demo brand has secretKey and default VPS IP populated if null/empty
+  if (!demoBrand.secretKey || !demoBrand.allowedIps?.length) {
+    await prisma.brand.update({
+      where: { id: demoBrand.id },
+      data: {
+        ...(!demoBrand.secretKey ? { secretKey: 'bp_sec_demo_secret_key_123456' } : {}),
+        ...(!demoBrand.allowedIps?.length ? { allowedIps: ['13.140.68.149'] } : {}),
+      },
+    });
+  }
 
   // 7. Demo Wallets (bKash, Nagad, Rocket, Bank)
   const wallets = [

@@ -151,4 +151,23 @@ export class AuthService {
     });
     return { ...user, balance: Number(user?.balance ?? 0), role: 'merchant' };
   }
+
+  async changePassword(id: string, role: 'merchant' | 'admin', currentPassword: string, newPassword: string) {
+    if (role === 'admin') {
+      const staff = await this.prisma.staff.findUnique({ where: { id } });
+      if (!staff || !(await bcrypt.compare(currentPassword, staff.passwordHash))) {
+        throw new UnauthorizedException('Current password is incorrect');
+      }
+      const passwordHash = await bcrypt.hash(newPassword, 10);
+      await this.prisma.staff.update({ where: { id }, data: { passwordHash } });
+      return { success: true, message: 'Owner password updated successfully' };
+    }
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await this.prisma.user.update({ where: { id }, data: { passwordHash } });
+    return { success: true, message: 'Password updated successfully' };
+  }
 }
