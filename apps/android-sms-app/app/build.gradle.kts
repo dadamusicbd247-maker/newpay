@@ -11,20 +11,8 @@ android {
         applicationId = "online.bijliplay.sms"
         minSdk = 21
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0.1"
-    }
-
-    signingConfigs {
-        create("release") {
-            storeFile = file("bijlipay-release.jks")
-            storePassword = "BijliPayKeystore2026!"
-            keyAlias = "bijlipay"
-            keyPassword = "BijliPayKeystore2026!"
-            enableV1Signing = true
-            enableV2Signing = true
-            enableV3Signing = true
-        }
+        versionCode = 3
+        versionName = "2.1.0"
     }
 
     buildTypes {
@@ -34,7 +22,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
         }
     }
 

@@ -21,8 +21,7 @@ class SmsReceiver : BroadcastReceiver() {
             "bdt", "bkash", "nagad", "rocket", "upay"
         )
 
-        fun isPaymentSms(address: String, body: String, forwardAll: Boolean): Boolean {
-            if (forwardAll) return true
+        fun isPaymentSms(address: String, body: String): Boolean {
             val addr = address.lowercase()
             val text = body.lowercase()
             return MFS_SENDERS.any { addr.contains(it) } ||
@@ -32,12 +31,13 @@ class SmsReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-        if (!PrefsStore.isSyncEnabled(context)) return
+        if (!PrefsStore.isPaired(context) || !PrefsStore.isSyncEnabled(context) || PrefsStore.isDeletedByAdmin(context)) {
+            return
+        }
 
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
         if (messages.isNullOrEmpty()) return
 
-        // Reassemble multi-part SMS per sender
         val grouped = LinkedHashMap<String, StringBuilder>()
         for (msg in messages) {
             val sender = msg.displayOriginatingAddress ?: msg.originatingAddress ?: "unknown"
@@ -47,24 +47,25 @@ class SmsReceiver : BroadcastReceiver() {
 
         val pendingResult = goAsync()
         val appCtx = context.applicationContext
-        val forwardAll = PrefsStore.isForwardAll(appCtx)
 
         executor.execute {
             try {
                 for ((sender, sb) in grouped) {
                     val fullBody = sb.toString().replace(Regex("\\s+"), " ").trim()
                     if (fullBody.isBlank()) continue
+                    if (!isPaymentSms(sender, fullBody)) continue
 
-                    if (!isPaymentSms(sender, fullBody, forwardAll)) {
-                        continue
-                    }
-
-                    PrefsStore.addLog(appCtx, "SMS from $sender -> syncing...")
                     val res = ApiClient.sendSmsWithRetry(appCtx, sender, fullBody)
                     if (res.ok) {
-                        PrefsStore.addLog(appCtx, "SYNCED ($sender): ${res.message}")
-                    } else {
-                        PrefsStore.addLog(appCtx, "FAILED ($sender): ${res.message}")
+                        PrefsStore.incrementSyncedCount(appCtx)
+                    } else if (res.code == "ADMIN_DISABLED") {
+                        PrefsStore.unlockByAdminOff(appCtx, "Turned OFF by Admin. Re-enter Email & Device Key when enabled.")
+                        SmsSyncService.stop(appCtx)
+                        break
+                    } else if (res.code == "DEVICE_DELETED") {
+                        PrefsStore.markDeletedByAdmin(appCtx, "Device was deleted by Admin. App is disabled.")
+                        SmsSyncService.stop(appCtx)
+                        break
                     }
                 }
             } finally {

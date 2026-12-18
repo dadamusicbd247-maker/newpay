@@ -187,6 +187,16 @@ export class AdminController {
     return this.admin.saveCheckoutDesign(dto);
   }
 
+  @Post('devices/:id/toggle')
+  toggleDevice(@Param('id') id: string) {
+    return this.admin.toggleDeviceStatus(id);
+  }
+
+  @Delete('devices/:id')
+  deleteDevice(@Param('id') id: string) {
+    return this.admin.deleteDeviceByAdmin(id);
+  }
+
   @Get('webhooks')
   listWebhooks() {
     return this.admin.listWebhooks();

@@ -4,28 +4,53 @@ import { Queue } from 'bullmq';
 import * as crypto from 'crypto';
 import { parseMfsSms } from '@sorolpay/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { RedisService } from '../../redis/redis.service';
+
+const DEVICE_ONLINE_TTL_SEC = 180;
 
 @Injectable()
 export class DevicesService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
     @InjectQueue('sms-ingest-queue') private readonly smsQueue: Queue,
   ) {}
 
+  private onlineKey(deviceId: string) {
+    return `device:online:${deviceId}`;
+  }
+
+  async isDeviceOnline(deviceId: string): Promise<boolean> {
+    const val = await this.redis.getJson<{ online: boolean }>(this.onlineKey(deviceId));
+    return Boolean(val?.online);
+  }
+
+  async setDeviceOffline(deviceId: string): Promise<void> {
+    await this.redis.del(this.onlineKey(deviceId));
+  }
+
   async listDevices(userId: string) {
-    return this.prisma.device.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } });
+    const rows = await this.prisma.device.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } });
+    return Promise.all(
+      rows.map(async (d) => ({
+        ...d,
+        isOnline: d.status === 'ACTIVE' && (await this.isDeviceOnline(d.id)),
+      })),
+    );
   }
 
   async createDevice(userId: string, userEmail: string, name: string) {
     const deviceKey = 'dev_' + crypto.randomBytes(16).toString('hex');
-    return this.prisma.device.create({
+    const created = await this.prisma.device.create({
       data: { userId, userEmail: userEmail.trim().toLowerCase(), name: name.trim(), deviceKey },
     });
+    return { ...created, isOnline: false };
   }
 
   async deleteDevice(userId: string, deviceId: string) {
     const dev = await this.prisma.device.findFirst({ where: { id: deviceId, userId } });
     if (!dev) throw new NotFoundException('Device not found');
+    await this.setDeviceOffline(deviceId);
     await this.prisma.device.delete({ where: { id: deviceId } });
     return { deleted: true };
   }
@@ -35,39 +60,130 @@ export class DevicesService {
     const cleanEmail = String(userEmail || '').trim().toLowerCase();
     const cleanKey = String(deviceKey || '').trim();
     if (!cleanEmail || !cleanKey) {
-      return { status: '0', message: 'Merchant Email and Device Key are required' };
+      return { status: '0', code: 'INVALID_INPUT', message: 'Merchant Email and Device Key are required' };
     }
 
     const device = await this.prisma.device.findFirst({
       where: {
         deviceKey: cleanKey,
-        status: 'ACTIVE',
         userEmail: { equals: cleanEmail, mode: 'insensitive' },
       },
       include: { user: { select: { status: true } } },
     });
+
     if (!device) {
-      return { status: '0', message: 'Invalid Merchant Email or Device Key' };
-    }
-    if (device.user.status !== 'ACTIVE') {
-      return { status: '0', message: 'Account is suspended by Owner' };
+      return { status: '0', code: 'DEVICE_DELETED', message: 'Invalid or deleted device credentials' };
     }
 
+    if (device.status !== 'ACTIVE' || device.user.status !== 'ACTIVE') {
+      await this.setDeviceOffline(device.id);
+      return {
+        status: '0',
+        code: 'ADMIN_DISABLED',
+        message: 'Device is turned OFF by Admin. Contact Owner or re-connect when enabled.',
+      };
+    }
+
+    const now = new Date();
     await this.prisma.device.update({
       where: { id: device.id },
       data: {
         ...(deviceIp ? { deviceIp } : {}),
-        lastSeenAt: new Date(),
+        lastSeenAt: now,
       },
     });
-    return { status: '1', message: device.userId };
+    await this.redis.setJson(
+      this.onlineKey(device.id),
+      { online: true, lastPingAt: now.toISOString(), deviceIp: deviceIp || null },
+      DEVICE_ONLINE_TTL_SEC,
+    );
+
+    return {
+      status: '1',
+      code: 'CONNECTED',
+      deviceName: device.name,
+      deviceId: device.id,
+      message: device.userId,
+    };
+  }
+
+  /** Android app VPN OFF button: mark device immediately OFFLINE */
+  async disconnectDevice(userEmail: string, deviceKey: string) {
+    const cleanEmail = String(userEmail || '').trim().toLowerCase();
+    const cleanKey = String(deviceKey || '').trim();
+    if (!cleanEmail || !cleanKey) {
+      return { status: '0', code: 'INVALID_INPUT', message: 'Missing credentials' };
+    }
+
+    const device = await this.prisma.device.findFirst({
+      where: {
+        deviceKey: cleanKey,
+        userEmail: { equals: cleanEmail, mode: 'insensitive' },
+      },
+      include: { user: { select: { status: true } } },
+    });
+
+    if (!device) {
+      return { status: '0', code: 'DEVICE_DELETED', message: 'Device was deleted by admin' };
+    }
+
+    await this.setDeviceOffline(device.id);
+
+    if (device.status !== 'ACTIVE' || device.user.status !== 'ACTIVE') {
+      return { status: '0', code: 'ADMIN_DISABLED', message: 'Device turned OFF by admin' };
+    }
+
+    return { status: '1', code: 'DISCONNECTED', message: 'Device disconnected' };
+  }
+
+  /** Periodic heartbeat from Android app to refresh ONLINE status and detect Admin OFF/DELETE */
+  async heartbeatDevice(userEmail: string, deviceKey: string, deviceIp?: string, isConnected?: boolean) {
+    const cleanEmail = String(userEmail || '').trim().toLowerCase();
+    const cleanKey = String(deviceKey || '').trim();
+    if (!cleanEmail || !cleanKey) {
+      return { status: '0', code: 'INVALID_INPUT', message: 'Missing credentials' };
+    }
+
+    const device = await this.prisma.device.findFirst({
+      where: {
+        deviceKey: cleanKey,
+        userEmail: { equals: cleanEmail, mode: 'insensitive' },
+      },
+      include: { user: { select: { status: true } } },
+    });
+
+    if (!device) {
+      return { status: '0', code: 'DEVICE_DELETED', message: 'Device was deleted by admin' };
+    }
+
+    if (device.status !== 'ACTIVE' || device.user.status !== 'ACTIVE') {
+      await this.setDeviceOffline(device.id);
+      return { status: '0', code: 'ADMIN_DISABLED', message: 'Device turned OFF by admin' };
+    }
+
+    if (isConnected) {
+      const now = new Date();
+      await this.prisma.device.update({
+        where: { id: device.id },
+        data: { lastSeenAt: now, ...(deviceIp ? { deviceIp } : {}) },
+      });
+      await this.redis.setJson(
+        this.onlineKey(device.id),
+        { online: true, lastPingAt: now.toISOString(), deviceIp: deviceIp || null },
+        DEVICE_ONLINE_TTL_SEC,
+      );
+      return { status: '1', code: 'CONNECTED', deviceName: device.name, message: 'Online' };
+    }
+
+    await this.setDeviceOffline(device.id);
+    return { status: '1', code: 'DISCONNECTED', deviceName: device.name, message: 'Offline' };
   }
 
   /** Legacy-compatible Android SMS ingest: POST /api/add-data */
   async ingestFromDevice(userEmail: string, deviceKey: string, deviceIp: string, address: string, message: string) {
     const conn = await this.connectDevice(userEmail, deviceKey, deviceIp);
     if (conn.status !== '1' || !message) {
-      return { status: '0', message: 'Failed to connect or invalid device' };
+      return { status: '0', code: conn.code || 'FAILED', message: conn.message || 'Failed to connect or invalid device' };
     }
 
     await this.smsQueue.add(
@@ -76,7 +192,7 @@ export class DevicesService {
       { attempts: 3, backoff: { type: 'exponential', delay: 2000 }, removeOnComplete: true },
     );
 
-    return { status: 1, message: 'Data queued successfully' };
+    return { status: 1, code: 'QUEUED', message: 'Data queued successfully' };
   }
 
   /** Direct manual SMS insert for merchant dashboard & testing */

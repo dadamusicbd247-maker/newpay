@@ -204,6 +204,33 @@ export default function OwnerPanelPage() {
     loadAll();
   }
 
+  async function handleToggleDevice(d: any) {
+    try {
+      await apiFetch(`/admin/devices/${d.id}/toggle`, { method: 'POST', authRole: 'admin' });
+      setNotice(
+        d.status === 'ACTIVE'
+          ? `Device "${d.name}" turned OFF — app will unlock for re-login.`
+          : `Device "${d.name}" turned ON — user can connect again.`,
+      );
+      await loadAll();
+      if (inspected?.client?.id) openInspector(inspected.client.id);
+    } catch (err: any) {
+      setNotice(`Error: ${err.message}`);
+    }
+  }
+
+  async function handleDeleteDevice(d: any) {
+    if (!confirm(`Permanently delete device "${d.name}"? The Android app will stop working immediately.`)) return;
+    try {
+      await apiFetch(`/admin/devices/${d.id}`, { method: 'DELETE', authRole: 'admin' });
+      setNotice(`Deleted device "${d.name}" permanently.`);
+      await loadAll();
+      if (inspected?.client?.id) openInspector(inspected.client.id);
+    } catch (err: any) {
+      setNotice(`Error: ${err.message}`);
+    }
+  }
+
   async function handleChangeOwnerPassword(e: React.FormEvent) {
     e.preventDefault();
     try {
@@ -478,7 +505,7 @@ export default function OwnerPanelPage() {
                 { label: 'Today Volume', val: `৳${dash.stats.todayVolume.toLocaleString()}`, sub: `${dash.stats.todayCount} completed today`, accent: 'text-emerald-600' },
                 { label: 'Total Volume', val: `৳${dash.stats.completedVolume.toLocaleString()}`, sub: `${dash.stats.completedCount} total completed`, accent: 'text-blue-600' },
                 { label: 'Clients (Active / Off)', val: `${dash.stats.activeUsers} / ${dash.stats.suspendedUsers}`, sub: `${dash.stats.totalUsers} total clients`, accent: 'text-slate-900' },
-                { label: 'Brands / Active Wallets', val: `${dash.stats.totalBrands} / ${dash.stats.totalWallets}`, sub: `${dash.stats.totalDevices} Android devices`, accent: 'text-slate-900' },
+                { label: 'Brands / Active Wallets', val: `${dash.stats.totalBrands} / ${dash.stats.totalWallets}`, sub: `${dash.stats.onlineDevices ?? 0} / ${dash.stats.totalDevices} Android Online`, accent: 'text-slate-900' },
               ].map((k) => (
                 <div key={k.label} className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs">
                   <p className="text-[11px] font-semibold text-slate-500">{k.label}</p>
@@ -512,6 +539,69 @@ export default function OwnerPanelPage() {
                     <span className="text-red-600">Failed: <b>{dash.queues.smsIngest.failed ?? 0}</b></span>
                   </div>
                 </div>
+              </div>
+            </div>
+
+            {/* Live Android SMS Devices Control */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                    <Smartphone className="h-4 w-4 text-blue-600" /> Live Android SMS Devices ({dash.stats.onlineDevices ?? 0} Online / {dash.stats.totalDevices})
+                  </h3>
+                  <p className="text-[11px] text-slate-500">Real-time VPN app connection status — Turn OFF to unlock app for re-login, or Delete to permanently stop</p>
+                </div>
+              </div>
+              <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {(dash.liveDevices || []).length === 0 ? (
+                  <p className="text-xs text-slate-500">No Android devices registered yet.</p>
+                ) : (
+                  (dash.liveDevices || []).map((d: any) => (
+                    <div key={d.id} className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate">{d.name}</div>
+                          <div className="text-[11px] text-slate-500 truncate">{d.userEmail}</div>
+                        </div>
+                        {d.status !== 'ACTIVE' ? (
+                          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-red-100 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-red-700">
+                            OFF (Admin)
+                          </span>
+                        ) : d.isOnline ? (
+                          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> Online
+                          </span>
+                        ) : (
+                          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                            Offline
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        Last active: {d.lastSeenAt ? new Date(d.lastSeenAt).toLocaleString() : 'Never'}
+                      </div>
+                      <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200/70">
+                        <button
+                          onClick={() => handleToggleDevice(d)}
+                          className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold ${
+                            d.status === 'ACTIVE'
+                              ? 'bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100'
+                              : 'bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                          }`}
+                        >
+                          <Power className="h-3 w-3" /> {d.status === 'ACTIVE' ? 'Turn OFF' : 'Turn ON'}
+                        </button>
+                        <button
+                          onClick={() => handleDeleteDevice(d)}
+                          title="Delete Device Permanently"
+                          className="inline-flex items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 py-1.5 text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
 
@@ -802,9 +892,39 @@ export default function OwnerPanelPage() {
                   <div className="rounded-2xl bg-slate-50 p-4 border border-slate-200 space-y-2 text-xs">
                     <h4 className="flex items-center gap-1.5 font-bold text-slate-800"><Smartphone className="h-4 w-4 text-blue-600" /> Android Devices</h4>
                     {inspected.devices.length === 0 ? <p className="text-slate-500">None</p> : inspected.devices.map((d: any) => (
-                      <div key={d.id} className="rounded-lg bg-white p-2.5 border border-slate-200">
-                        <div className="font-bold text-slate-900">{d.name}</div>
-                        <div className="font-mono text-[11px] text-slate-500 break-all">{d.deviceKey}</div>
+                      <div key={d.id} className="rounded-lg bg-white p-2.5 border border-slate-200 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900">{d.name}</span>
+                          {d.status !== 'ACTIVE' ? (
+                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">OFF (Admin)</span>
+                          ) : d.isOnline ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Online
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">Offline</span>
+                          )}
+                        </div>
+                        <div className="font-mono text-[10px] text-slate-500 break-all">{d.deviceKey}</div>
+                        <div className="flex items-center gap-1.5 pt-1">
+                          <button
+                            onClick={() => handleToggleDevice(d)}
+                            className={`flex-1 inline-flex items-center justify-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold ${
+                              d.status === 'ACTIVE'
+                                ? 'bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100'
+                                : 'bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                            }`}
+                          >
+                            <Power className="h-3 w-3" /> {d.status === 'ACTIVE' ? 'Turn OFF' : 'Turn ON'}
+                          </button>
+                          <button
+                            onClick={() => handleDeleteDevice(d)}
+                            className="rounded-lg border border-red-200 px-2 py-1 text-red-600 hover:bg-red-50"
+                            title="Delete Device"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
                       </div>
                     ))}
                   </div>

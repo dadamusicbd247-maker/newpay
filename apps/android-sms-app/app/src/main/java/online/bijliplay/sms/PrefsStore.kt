@@ -3,71 +3,82 @@ package online.bijliplay.sms
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 object PrefsStore {
-    private const val PREF_NAME = "bijlipay_sms_prefs"
-    const val ACTION_LOG_UPDATED = "online.bijliplay.sms.LOG_UPDATED"
+    private const val PREF_NAME = "bijlipay_sms_prefs_v2"
+    const val SERVER_URL = "https://api.bijliplay.online"
+    const val ACTION_STATE_CHANGED = "online.bijliplay.sms.STATE_CHANGED"
 
-    private const val KEY_SERVER_URL = "server_url"
     private const val KEY_EMAIL = "user_email"
     private const val KEY_DEVICE_KEY = "device_key"
+    private const val KEY_DEVICE_NAME = "device_name"
+    private const val KEY_PAIRED = "is_paired"
     private const val KEY_SYNC_ENABLED = "sync_enabled"
-    private const val KEY_FORWARD_ALL = "forward_all"
-    private const val KEY_LOGS = "sync_logs"
+    private const val KEY_DELETED_BY_ADMIN = "deleted_by_admin"
+    private const val KEY_ADMIN_NOTICE = "admin_notice"
+    private const val KEY_SYNCED_COUNT = "synced_count"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
-    fun getServerUrl(ctx: Context): String =
-        prefs(ctx).getString(KEY_SERVER_URL, "https://api.bijliplay.online") ?: "https://api.bijliplay.online"
+    fun getEmail(ctx: Context): String = prefs(ctx).getString(KEY_EMAIL, "") ?: ""
+    fun getDeviceKey(ctx: Context): String = prefs(ctx).getString(KEY_DEVICE_KEY, "") ?: ""
+    fun getDeviceName(ctx: Context): String = prefs(ctx).getString(KEY_DEVICE_NAME, "Paired Phone") ?: "Paired Phone"
+    fun isPaired(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_PAIRED, false)
+    fun isSyncEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SYNC_ENABLED, false)
+    fun isDeletedByAdmin(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_DELETED_BY_ADMIN, false)
+    fun getAdminNotice(ctx: Context): String = prefs(ctx).getString(KEY_ADMIN_NOTICE, "") ?: ""
+    fun getSyncedCount(ctx: Context): Int = prefs(ctx).getInt(KEY_SYNCED_COUNT, 0)
 
-    fun getEmail(ctx: Context): String =
-        prefs(ctx).getString(KEY_EMAIL, "demo@sorolpay.com") ?: ""
-
-    fun getDeviceKey(ctx: Context): String =
-        prefs(ctx).getString(KEY_DEVICE_KEY, "demo_device_key_123456") ?: ""
-
-    fun isSyncEnabled(ctx: Context): Boolean =
-        prefs(ctx).getBoolean(KEY_SYNC_ENABLED, false)
-
-    fun isForwardAll(ctx: Context): Boolean =
-        prefs(ctx).getBoolean(KEY_FORWARD_ALL, false)
-
-    fun saveConfig(ctx: Context, serverUrl: String, email: String, deviceKey: String, forwardAll: Boolean) {
+    fun savePairedDevice(ctx: Context, email: String, deviceKey: String, deviceName: String) {
         prefs(ctx).edit()
-            .putString(KEY_SERVER_URL, serverUrl.trim().trimEnd('/'))
             .putString(KEY_EMAIL, email.trim())
             .putString(KEY_DEVICE_KEY, deviceKey.trim())
-            .putBoolean(KEY_FORWARD_ALL, forwardAll)
+            .putString(KEY_DEVICE_NAME, deviceName.ifBlank { "Paired Phone" })
+            .putBoolean(KEY_PAIRED, true)
+            .putBoolean(KEY_SYNC_ENABLED, true)
+            .putBoolean(KEY_DELETED_BY_ADMIN, false)
+            .putString(KEY_ADMIN_NOTICE, "")
             .apply()
+        notifyStateChanged(ctx)
     }
 
     fun setSyncEnabled(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_SYNC_ENABLED, enabled).apply()
+        notifyStateChanged(ctx)
+    }
+
+    /** Called when Admin turns OFF the device -> unlocks app back to 2-field setup screen */
+    fun unlockByAdminOff(ctx: Context, message: String) {
+        prefs(ctx).edit()
+            .putBoolean(KEY_PAIRED, false)
+            .putBoolean(KEY_SYNC_ENABLED, false)
+            .putBoolean(KEY_DELETED_BY_ADMIN, false)
+            .putString(KEY_ADMIN_NOTICE, message)
+            .apply()
+        notifyStateChanged(ctx)
+    }
+
+    /** Called when Admin permanently DELETES the device -> app stops working */
+    fun markDeletedByAdmin(ctx: Context, message: String) {
+        prefs(ctx).edit()
+            .putBoolean(KEY_SYNC_ENABLED, false)
+            .putBoolean(KEY_DELETED_BY_ADMIN, true)
+            .putString(KEY_ADMIN_NOTICE, message)
+            .apply()
+        notifyStateChanged(ctx)
+    }
+
+    fun incrementSyncedCount(ctx: Context) {
+        val next = getSyncedCount(ctx) + 1
+        prefs(ctx).edit().putInt(KEY_SYNCED_COUNT, next).apply()
+        notifyStateChanged(ctx)
     }
 
     fun getDeviceId(ctx: Context): String {
         return Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) ?: "android-device"
     }
 
-    fun addLog(ctx: Context, line: String) {
-        val ts = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-        val current = prefs(ctx).getString(KEY_LOGS, "") ?: ""
-        val lines = mutableListOf("[$ts] $line")
-        if (current.isNotBlank()) {
-            lines.addAll(current.split("\n").take(39))
-        }
-        prefs(ctx).edit().putString(KEY_LOGS, lines.joinToString("\n")).apply()
-        ctx.sendBroadcast(Intent(ACTION_LOG_UPDATED).setPackage(ctx.packageName))
-    }
-
-    fun getLogs(ctx: Context): String =
-        prefs(ctx).getString(KEY_LOGS, "Ready. Configure Email & Device Key, then tap Connect.") ?: ""
-
-    fun clearLogs(ctx: Context) {
-        prefs(ctx).edit().putString(KEY_LOGS, "").apply()
-        ctx.sendBroadcast(Intent(ACTION_LOG_UPDATED).setPackage(ctx.packageName))
+    private fun notifyStateChanged(ctx: Context) {
+        ctx.sendBroadcast(Intent(ACTION_STATE_CHANGED).setPackage(ctx.packageName))
     }
 }

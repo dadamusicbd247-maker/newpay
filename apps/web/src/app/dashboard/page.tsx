@@ -664,9 +664,22 @@ export default function ClientDashboardPage() {
                 {devices.map((d) => (
                   <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-xs border border-slate-100">
                     <div className="min-w-0">
-                      <div className="font-bold text-slate-900">{d.name}</div>
-                      <div className="font-mono text-slate-600 break-all">{d.deviceKey}</div>
-                      <div className="text-[11px] text-slate-400">Email: {d.userEmail}</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-slate-900">{d.name}</span>
+                        {d.status !== 'ACTIVE' ? (
+                          <span className="rounded-full bg-red-100 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-red-700">Turned OFF by Admin</span>
+                        ) : d.isOnline ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> Connected (Online)
+                          </span>
+                        ) : (
+                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">Disconnected (Offline)</span>
+                        )}
+                      </div>
+                      <div className="mt-1 font-mono text-slate-600 break-all">{d.deviceKey}</div>
+                      <div className="text-[11px] text-slate-400">
+                        Email: {d.userEmail} {d.lastSeenAt ? `· Last active: ${new Date(d.lastSeenAt).toLocaleString()}` : ''}
+                      </div>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <button onClick={() => copy(d.deviceKey, d.id)} className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 font-bold text-white">

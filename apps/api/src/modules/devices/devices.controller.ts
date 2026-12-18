@@ -24,13 +24,31 @@ class ManualSmsDto {
 export class DevicesController {
   constructor(private readonly devices: DevicesService) {}
 
-  /** Legacy Android App endpoint */
+  /** Android App connect (VPN ON) */
   @Post('api/device-connect')
   deviceConnect(@Body() body: any, @Req() req: Request) {
     const email = body.user_email ?? (req.query.user_email as string);
     const key = body.device_key ?? (req.query.device_key as string);
     const ip = body.device_ip ?? (req.query.device_ip as string) ?? req.ip;
     return this.devices.connectDevice(email, key, ip);
+  }
+
+  /** Android App disconnect (VPN OFF) */
+  @Post('api/device-disconnect')
+  deviceDisconnect(@Body() body: any, @Req() req: Request) {
+    const email = body.user_email ?? (req.query.user_email as string);
+    const key = body.device_key ?? (req.query.device_key as string);
+    return this.devices.disconnectDevice(email, key);
+  }
+
+  /** Android App live heartbeat & admin state sync */
+  @Post('api/device-heartbeat')
+  deviceHeartbeat(@Body() body: any, @Req() req: Request) {
+    const email = body.user_email ?? (req.query.user_email as string);
+    const key = body.device_key ?? (req.query.device_key as string);
+    const ip = body.device_ip ?? (req.query.device_ip as string) ?? req.ip;
+    const isConnected = body.is_connected !== false && body.is_connected !== 'false';
+    return this.devices.heartbeatDevice(email, key, ip, isConnected);
   }
 
   /** Legacy Android App SMS Push endpoint */

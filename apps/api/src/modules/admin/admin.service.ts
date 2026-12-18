@@ -4,16 +4,23 @@ import { Queue } from 'bullmq';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
+import { RedisService } from '../../redis/redis.service';
 import { BrandsService } from '../brands/brands.service';
 
 @Injectable()
 export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
     private readonly brands: BrandsService,
     @InjectQueue('webhook-queue') private readonly webhookQueue: Queue,
     @InjectQueue('sms-ingest-queue') private readonly smsQueue: Queue,
   ) {}
+
+  private async isDeviceOnline(deviceId: string): Promise<boolean> {
+    const val = await this.redis.getJson<{ online: boolean }>(`device:online:${deviceId}`);
+    return Boolean(val?.online);
+  }
 
   async getDashboard() {
     const startOfToday = new Date();
@@ -54,6 +61,24 @@ export class AdminService {
       }),
     ]);
 
+    const allDevices = await this.prisma.device.findMany({
+      include: { user: { select: { id: true, email: true, firstName: true, lastName: true, status: true } } },
+      orderBy: { lastSeenAt: 'desc' },
+    });
+    const liveDevices = await Promise.all(
+      allDevices.map(async (d) => ({
+        id: d.id,
+        name: d.name,
+        userEmail: d.userEmail,
+        deviceKey: d.deviceKey,
+        status: d.status,
+        lastSeenAt: d.lastSeenAt,
+        isOnline: d.status === 'ACTIVE' && d.user.status === 'ACTIVE' && (await this.isDeviceOnline(d.id)),
+        user: d.user,
+      })),
+    );
+    const onlineDevices = liveDevices.filter((d) => d.isOnline).length;
+
     return {
       stats: {
         totalUsers,
@@ -62,6 +87,7 @@ export class AdminService {
         totalBrands,
         totalWallets,
         totalDevices,
+        onlineDevices,
         completedVolume: Number(txAgg._sum.amount ?? 0),
         completedCount: txAgg._count,
         todayVolume: Number(todayAgg._sum.amount ?? 0),
@@ -73,6 +99,7 @@ export class AdminService {
         smsIngest: smsCounts,
       },
       recentTransactions: recentTransactions.map((t) => ({ ...t, amount: Number(t.amount) })),
+      liveDevices,
     };
   }
 
@@ -192,6 +219,13 @@ export class AdminService {
       this.prisma.transaction.aggregate({ where: { userId, status: 'COMPLETED', createdAt: { gte: startOfToday } }, _sum: { amount: true }, _count: true }),
     ]);
 
+    const enrichedDevices = await Promise.all(
+      devices.map(async (d) => ({
+        ...d,
+        isOnline: d.status === 'ACTIVE' && user.status === 'ACTIVE' && (await this.isDeviceOnline(d.id)),
+      })),
+    );
+
     const { passwordHash: _pw, ...safeUser } = user;
     return {
       client: { ...safeUser, balance: Number(safeUser.balance) },
@@ -202,7 +236,7 @@ export class AdminService {
         todayCompleted: todayAgg._count,
       },
       brands,
-      devices,
+      devices: enrichedDevices,
       smsLogs: smsLogs.map((s) => ({ ...s, parsedAmount: s.parsedAmount !== null ? Number(s.parsedAmount) : null })),
       transactions: transactions.map((t) => ({ ...t, amount: Number(t.amount) })),
       webhooks,
@@ -211,6 +245,27 @@ export class AdminService {
 
   async listGateways() {
     return this.prisma.paymentGateway.findMany({ orderBy: { sortOrder: 'asc' } });
+  }
+
+  async toggleDeviceStatus(deviceId: string) {
+    const dev = await this.prisma.device.findUnique({ where: { id: deviceId } });
+    if (!dev) throw new NotFoundException('Device not found');
+    const nextStatus = dev.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    if (nextStatus !== 'ACTIVE') {
+      await this.redis.del(`device:online:${deviceId}`);
+    }
+    return this.prisma.device.update({
+      where: { id: deviceId },
+      data: { status: nextStatus },
+    });
+  }
+
+  async deleteDeviceByAdmin(deviceId: string) {
+    const dev = await this.prisma.device.findUnique({ where: { id: deviceId } });
+    if (!dev) throw new NotFoundException('Device not found');
+    await this.redis.del(`device:online:${deviceId}`);
+    await this.prisma.device.delete({ where: { id: deviceId } });
+    return { deleted: true };
   }
 
   async toggleGateway(id: string) {
