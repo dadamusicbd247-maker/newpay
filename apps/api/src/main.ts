@@ -1,6 +1,5 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
@@ -16,19 +15,16 @@ async function bootstrap() {
     }),
   );
 
-  const swaggerCfg = new DocumentBuilder()
-    .setTitle('SorolPay v2 API')
-    .setDescription('Enterprise Automated Payment Gateway — NestJS + PostgreSQL + Redis BullMQ')
-    .setVersion('2.0')
-    .addBearerAuth()
-    .addApiKey({ type: 'apiKey', name: 'API-KEY', in: 'header' }, 'API-KEY')
-    .build();
-  const doc = SwaggerModule.createDocument(app, swaggerCfg);
-  SwaggerModule.setup('api/docs', app, doc);
+  // Redirect any legacy /docs or /api/docs visits to our branded BijliPay public documentation
+  const publicDocsUrl = `${(process.env.WEB_URL || 'https://bijliplay.online').replace(/\/$/, '')}/docs`;
+  const httpAdapter = app.getHttpAdapter().getInstance();
+  httpAdapter.get(['/docs', '/api/docs'], (_req: unknown, res: { redirect: (code: number, url: string) => void }) => {
+    res.redirect(302, publicDocsUrl);
+  });
 
   const port = Number(process.env.PORT || 4000);
   await app.listen(port);
-  console.log(`SorolPay v2 NestJS API listening on http://localhost:${port} (Swagger: /api/docs)`);
+  console.log(`BijliPay API listening on http://localhost:${port}`);
 }
 
 bootstrap();

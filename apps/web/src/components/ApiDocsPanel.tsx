@@ -87,13 +87,15 @@ export default function ApiDocsPanel({ brands = [], mode = 'public' }: ApiDocsPa
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <a
-              href={`${API_URL}/api/docs`}
-              target="_blank"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
-            >
-              Swagger UI <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+            {mode !== 'public' && (
+              <a
+                href="/docs"
+                target="_blank"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              >
+                BijliPay Public Docs <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
             <button
               type="button"
               onClick={handleDownloadHtml}
