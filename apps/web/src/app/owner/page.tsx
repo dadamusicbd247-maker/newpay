@@ -7,6 +7,7 @@ import {
   Check,
   Copy,
   Eye,
+  EyeOff,
   Globe,
   KeyRound,
   LayoutDashboard,
@@ -16,6 +17,7 @@ import {
   Palette,
   Power,
   RefreshCw,
+  Search,
   Shield,
   Smartphone,
   Trash2,
@@ -30,7 +32,7 @@ import ApiDocsPanel from '@/components/ApiDocsPanel';
 import { CheckoutDesignConfig, DEFAULT_CHECKOUT_DESIGN } from '@/components/CheckoutCard';
 import { OwnerCheckoutCustomizer, OwnerGatewaysManager } from '@/components/OwnerCheckoutStudio';
 
-type OwnerTab = 'overview' | 'clients' | 'gateways' | 'checkout' | 'webhooks' | 'docs' | 'security';
+type OwnerTab = 'overview' | 'clients' | 'keys' | 'gateways' | 'checkout' | 'webhooks' | 'docs' | 'security';
 
 export default function OwnerPanelPage() {
   const [authed, setAuthed] = useState(false);
@@ -47,11 +49,15 @@ export default function OwnerPanelPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [dash, setDash] = useState<any>(null);
   const [users, setUsers] = useState<any[]>([]);
+  const [allBrands, setAllBrands] = useState<any[]>([]);
+  const [brandSearch, setBrandSearch] = useState('');
   const [gateways, setGateways] = useState<any[]>([]);
   const [checkoutDesign, setCheckoutDesign] = useState<CheckoutDesignConfig>(DEFAULT_CHECKOUT_DESIGN);
   const [webhooks, setWebhooks] = useState<any[]>([]);
   const [notice, setNotice] = useState('');
   const [copiedId, setCopiedId] = useState('');
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [createdCreds, setCreatedCreds] = useState<{ name: string; email: string; password: string } | null>(null);
 
   // Create client modal
   const [showCreate, setShowCreate] = useState(false);
@@ -80,15 +86,17 @@ export default function OwnerPanelPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [d, u, g, w, cd] = await Promise.all([
+      const [d, u, b, g, w, cd] = await Promise.all([
         apiFetch('/admin/dashboard', { authRole: 'admin' }),
         apiFetch('/admin/users', { authRole: 'admin' }),
+        apiFetch('/admin/brands', { authRole: 'admin' }).catch(() => []),
         apiFetch('/admin/gateways', { authRole: 'admin' }),
         apiFetch('/admin/webhooks', { authRole: 'admin' }),
         apiFetch<CheckoutDesignConfig>('/admin/checkout-design', { authRole: 'admin' }).catch(() => DEFAULT_CHECKOUT_DESIGN),
       ]);
       setDash(d);
       setUsers(u);
+      setAllBrands(b);
       setGateways(g);
       setWebhooks(w);
       setCheckoutDesign({ ...DEFAULT_CHECKOUT_DESIGN, ...(cd || {}) });
@@ -115,6 +123,17 @@ export default function OwnerPanelPage() {
     setTimeout(() => setCopiedId(''), 1500);
   }
 
+  function formatClientBundle(email: string, password?: string | null) {
+    const loginUrl = typeof window !== 'undefined' ? window.location.origin : 'https://bijliplay.online';
+    return password
+      ? `BijliPay Client Portal\nLogin Link: ${loginUrl}\nEmail: ${email}\nPassword: ${password}`
+      : `BijliPay Client Portal\nLogin Link: ${loginUrl}\nEmail: ${email}`;
+  }
+
+  function toggleReveal(id: string) {
+    setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
   async function handleOwnerLogin(e: React.FormEvent) {
     e.preventDefault();
     setLoginErr('');
@@ -137,12 +156,16 @@ export default function OwnerPanelPage() {
     e.preventDefault();
     setCreating(true);
     try {
+      const createdEmail = newClient.email.trim().toLowerCase();
+      const createdPass = newClient.password;
+      const createdName = `${newClient.firstName.trim()} ${newClient.lastName.trim()}`.trim();
       await apiFetch('/admin/users', {
         method: 'POST',
         authRole: 'admin',
         body: JSON.stringify(newClient),
       });
-      setNotice(`Client account created for ${newClient.email}`);
+      setCreatedCreds({ name: createdName, email: createdEmail, password: createdPass });
+      setNotice(`Client account created for ${createdEmail}`);
       setShowCreate(false);
       setNewClient({ firstName: '', lastName: '', email: '', password: '', phone: '', brandName: '', brandDomain: '', initialIp: '' });
       loadAll();
@@ -188,9 +211,22 @@ export default function OwnerPanelPage() {
         authRole: 'admin',
         body: JSON.stringify({ newPassword: resetPass }),
       });
+      setCreatedCreds({ name: resetTarget.email, email: resetTarget.email, password: resetPass });
       setNotice(`Password reset for ${resetTarget.email}`);
       setResetTarget(null);
       setResetPass('');
+      loadAll();
+    } catch (err: any) {
+      setNotice(`Error: ${err.message}`);
+    }
+  }
+
+  async function handleToggleBrand(b: any) {
+    try {
+      await apiFetch(`/admin/brands/${b.id}/toggle`, { method: 'POST', authRole: 'admin' });
+      setNotice(`Brand "${b.name}" is now ${b.status === 'ACTIVE' ? 'SUSPENDED (OFF)' : 'ACTIVE (ON)'}`);
+      await loadAll();
+      if (inspected?.client?.id) openInspector(inspected.client.id);
     } catch (err: any) {
       setNotice(`Error: ${err.message}`);
     }
@@ -311,6 +347,7 @@ export default function OwnerPanelPage() {
   const navItems: { id: OwnerTab; label: string; icon: any; badge?: number }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'clients', label: 'Clients Control', icon: Users, badge: users.length },
+    { id: 'keys', label: 'Keys & IPs', icon: Globe, badge: allBrands.length },
     { id: 'gateways', label: 'Gateways & Icons', icon: Zap },
     { id: 'checkout', label: 'Checkout Design', icon: Palette },
     { id: 'webhooks', label: 'Webhook Logs', icon: Activity },
@@ -681,6 +718,46 @@ export default function OwnerPanelPage() {
               </form>
             )}
 
+            {createdCreds && (
+              <div className="rounded-2xl border border-emerald-300 bg-emerald-50/90 p-5 shadow-xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-black text-emerald-900">Ready to Send — Client Login Credentials</h3>
+                    <p className="text-xs text-emerald-700">Copy login link, email &amp; password together in 1 click</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => copy(formatClientBundle(createdCreds.email, createdCreds.password), 'created-bundle')}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
+                    >
+                      {copiedId === 'created-bundle' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedId === 'created-bundle' ? 'Copied All!' : 'Copy Link + Email + Pass'}
+                    </button>
+                    <button onClick={() => setCreatedCreds(null)} className="rounded-xl bg-white/80 p-1.5 text-emerald-800 hover:bg-white">
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+                <div className="grid gap-2 sm:grid-cols-3 text-xs">
+                  <div className="rounded-xl bg-white border border-emerald-200 px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase text-slate-400">Login Link</div>
+                    <div className="font-mono font-bold text-slate-900 truncate">
+                      {typeof window !== 'undefined' ? window.location.origin : 'https://bijliplay.online'}
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-white border border-emerald-200 px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase text-slate-400">Email</div>
+                    <div className="font-mono font-bold text-blue-700 truncate">{createdCreds.email}</div>
+                  </div>
+                  <div className="rounded-xl bg-white border border-emerald-200 px-3 py-2">
+                    <div className="text-[10px] font-bold uppercase text-slate-400">Password</div>
+                    <div className="font-mono font-bold text-slate-900 truncate">{createdCreds.password}</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div className="grid gap-4 md:grid-cols-2">
               {users.map((u) => (
                 <div key={u.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs flex flex-col justify-between gap-4">
@@ -694,6 +771,43 @@ export default function OwnerPanelPage() {
                         {u.status}
                       </span>
                     </div>
+
+                    {/* Saved Login Credentials Strip (Link + Email + Password 1-Click Copy) */}
+                    <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50/90 p-3 text-[11px] space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-slate-500">LOGIN CREDENTIALS</span>
+                        <button
+                          type="button"
+                          onClick={() => copy(formatClientBundle(u.email, u.savedPassword), `cred-${u.id}`)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-slate-800"
+                        >
+                          {copiedId === `cred-${u.id}` ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                          {copiedId === `cred-${u.id}` ? 'Copied!' : 'Copy Link + Email + Pass'}
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-slate-700">
+                        <span className="truncate">
+                          Pass:{' '}
+                          <b className="text-slate-900">
+                            {u.savedPassword
+                              ? revealedIds[`pw-${u.id}`]
+                                ? u.savedPassword
+                                : '••••••••'
+                              : '(reset password once to save)'}
+                          </b>
+                        </span>
+                        {u.savedPassword && (
+                          <button
+                            type="button"
+                            onClick={() => toggleReveal(`pw-${u.id}`)}
+                            className="inline-flex items-center gap-1 text-[10px] font-sans font-bold text-blue-600 hover:underline"
+                          >
+                            {revealedIds[`pw-${u.id}`] ? <><EyeOff className="h-3 w-3" /> Hide</> : <><Eye className="h-3 w-3" /> Show</>}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
                     <div className="mt-3 grid grid-cols-4 gap-2 text-center text-[11px]">
                       <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.brands}</div><div className="text-slate-500">Brands</div></div>
                       <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.walletSettings}</div><div className="text-slate-500">Numbers</div></div>
@@ -736,6 +850,190 @@ export default function OwnerPanelPage() {
             </div>
           </div>
         )}
+
+        {tab === 'keys' && (() => {
+          const q = brandSearch.trim().toLowerCase();
+          const filtered = allBrands.filter((b) => {
+            if (!q) return true;
+            return (
+              b.name?.toLowerCase().includes(q) ||
+              b.domain?.toLowerCase().includes(q) ||
+              b.user?.email?.toLowerCase().includes(q) ||
+              b.apiKey?.toLowerCase().includes(q) ||
+              (b.allowedIps || []).some((ip: string) => ip.toLowerCase().includes(q))
+            );
+          });
+          const readyCount = allBrands.filter((b) => b.apiState === 'ACTIVE_READY').length;
+          const blockedCount = allBrands.filter((b) => b.apiState === 'NO_IP_BLOCKED').length;
+          const offCount = allBrands.filter((b) => b.apiState === 'SUSPENDED').length;
+
+          return (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-xl sm:text-2xl font-black text-slate-900">All Secret Keys &amp; VPS IP Whitelist</h1>
+                  <p className="text-xs text-slate-500">Monitor every client brand, API key, secret key, whitelisted VPS IP, and active/blocked status</p>
+                </div>
+                <div className="relative w-full sm:w-72">
+                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                  <input
+                    value={brandSearch}
+                    onChange={(e) => setBrandSearch(e.target.value)}
+                    placeholder="Search client, brand, domain or IP..."
+                    className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="text-[11px] font-semibold text-slate-500">Total Brands</div>
+                  <div className="mt-1 text-2xl font-black text-slate-900">{allBrands.length}</div>
+                </div>
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                  <div className="text-[11px] font-semibold text-emerald-700">Active &amp; Ready</div>
+                  <div className="mt-1 text-2xl font-black text-emerald-700">{readyCount}</div>
+                </div>
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+                  <div className="text-[11px] font-semibold text-amber-800">No IP (Blocked)</div>
+                  <div className="mt-1 text-2xl font-black text-amber-700">{blockedCount}</div>
+                </div>
+                <div className="rounded-2xl border border-red-200 bg-red-50/70 p-4">
+                  <div className="text-[11px] font-semibold text-red-700">Off / Suspended</div>
+                  <div className="mt-1 text-2xl font-black text-red-700">{offCount}</div>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {filtered.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                    No matching brands or keys found.
+                  </div>
+                ) : (
+                  filtered.map((b) => {
+                    const secReveal = Boolean(revealedIds[`gsec-${b.id}`]);
+                    const activeWallets = (b.walletSettings || []).filter((w: any) => w.isActive).length;
+                    return (
+                      <div key={b.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3.5 text-xs">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-base font-black text-slate-900">{b.name}</h3>
+                              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-600">{b.domain}</span>
+                              {b.apiState === 'ACTIVE_READY' && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> ACTIVE &amp; READY
+                                </span>
+                              )}
+                              {b.apiState === 'NO_IP_BLOCKED' && (
+                                <span className="rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                                  NO VPS IP (API BLOCKED)
+                                </span>
+                              )}
+                              {b.apiState === 'SUSPENDED' && (
+                                <span className="rounded-full bg-red-100 border border-red-200 px-2.5 py-0.5 text-[10px] font-bold text-red-700">
+                                  OFF / SUSPENDED
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 text-[11px] text-slate-500">
+                              Client: <b className="text-blue-600 font-mono">{b.user?.email}</b> ({b.user?.status}) · {b._count?.transactions ?? 0} Tx · {activeWallets}/{(b.walletSettings || []).length} Active Numbers
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBrand(b)}
+                            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+                              b.status === 'ACTIVE'
+                                ? 'bg-red-50 border border-red-200 text-red-700 hover:bg-red-100'
+                                : 'bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                            }`}
+                          >
+                            <Power className="h-3.5 w-3.5" /> {b.status === 'ACTIVE' ? 'Turn OFF Brand' : 'Turn ON Brand'}
+                          </button>
+                        </div>
+
+                        <div className="grid gap-2.5 lg:grid-cols-2">
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                            <div className="min-w-0">
+                              <div className="text-[10px] font-bold uppercase text-slate-400">API-KEY</div>
+                              <div className="font-mono font-bold text-slate-900 truncate">{b.apiKey}</div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => copy(b.apiKey, `gapi-${b.id}`)}
+                              className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-white border border-slate-300 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                            >
+                              {copiedId === `gapi-${b.id}` ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />} Copy
+                            </button>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-400">
+                                <span>X-SECRET-KEY</span>
+                                {b.secretKey ? (
+                                  <span className="rounded bg-emerald-100 px-1.5 text-[9px] text-emerald-700">ACTIVE</span>
+                                ) : (
+                                  <span className="rounded bg-red-100 px-1.5 text-[9px] text-red-700">MISSING</span>
+                                )}
+                              </div>
+                              <div className="font-mono font-bold text-slate-900 truncate">
+                                {b.secretKey ? (secReveal ? b.secretKey : '••••••••••••••••••••••••••••') : 'Not generated'}
+                              </div>
+                            </div>
+                            {b.secretKey && (
+                              <div className="flex shrink-0 items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleReveal(`gsec-${b.id}`)}
+                                  className="rounded-lg bg-white border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-100"
+                                  title={secReveal ? 'Hide Secret' : 'Show Secret'}
+                                >
+                                  {secReveal ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => copy(b.secretKey, `gsec-${b.id}`)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-300 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                                >
+                                  {copiedId === `gsec-${b.id}` ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />} Copy
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                          <span className="font-bold text-slate-500">Whitelisted VPS IPs ({(b.allowedIps || []).length}):</span>
+                          {(b.allowedIps || []).length > 0 ? (
+                            b.allowedIps.map((ip: string) => (
+                              <span
+                                key={ip}
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-0.5 font-mono font-bold ${
+                                  b.apiState === 'ACTIVE_READY'
+                                    ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                                    : 'bg-slate-100 border-slate-300 text-slate-600 line-through'
+                                }`}
+                              >
+                                <span className={`h-1.5 w-1.5 rounded-full ${b.apiState === 'ACTIVE_READY' ? 'bg-emerald-500' : 'bg-red-400'}`} />
+                                {ip}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="rounded-lg bg-red-50 border border-red-200 px-2.5 py-0.5 font-bold text-red-700">
+                              None — API requests rejected until client adds VPS IP
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          );
+        })()}
 
         {tab === 'gateways' && (
           <OwnerGatewaysManager
@@ -797,9 +1095,9 @@ export default function OwnerPanelPage() {
         {([
           ['overview', 'Home', LayoutDashboard],
           ['clients', 'Clients', Users],
+          ['keys', 'Keys/IPs', Globe],
           ['gateways', 'Icons', Zap],
           ['checkout', 'Design', Palette],
-          ['docs', 'Docs', BookOpen],
         ] as [OwnerTab, string, any][]).map(([id, label, Icon]) => (
           <button
             key={id}
@@ -861,31 +1159,64 @@ export default function OwnerPanelPage() {
                 </div>
 
                 <div className="space-y-3">
-                  <h4 className="flex items-center gap-2 text-xs font-bold uppercase text-blue-700"><Globe className="h-4 w-4" /> Brands, Keys, VPS IPs & Payment Numbers</h4>
-                  {inspected.brands.map((b: any) => (
-                    <div key={b.id} className="rounded-2xl bg-slate-50 p-4 border border-slate-200 space-y-2.5 text-xs">
-                      <div className="flex flex-wrap justify-between gap-2">
-                        <span className="font-bold text-slate-900">{b.name} <span className="text-slate-500">({b.domain})</span></span>
-                        <button onClick={() => copy(b.apiKey, b.id)} className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-300 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-800">
-                          {copiedId === b.id ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />} {b.apiKey}
-                        </button>
+                  <h4 className="flex items-center gap-2 text-xs font-bold uppercase text-blue-700"><Globe className="h-4 w-4" /> Brands, Secret Keys, VPS IPs &amp; Payment Numbers</h4>
+                  {inspected.brands.map((b: any) => {
+                    const secVisible = Boolean(revealedIds[`isec-${b.id}`]);
+                    const brandActive = b.status === 'ACTIVE' && inspected.client.status === 'ACTIVE';
+                    return (
+                      <div key={b.id} className="rounded-2xl bg-slate-50 p-4 border border-slate-200 space-y-2.5 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-slate-900">{b.name} <span className="text-slate-500">({b.domain})</span></span>
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${brandActive ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}`}>
+                              {b.status}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBrand(b)}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold ${
+                              b.status === 'ACTIVE' ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                            }`}
+                          >
+                            <Power className="h-3 w-3" /> {b.status === 'ACTIVE' ? 'Turn OFF' : 'Turn ON'}
+                          </button>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <button onClick={() => copy(b.apiKey, `iapi-${b.id}`)} className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-300 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-800">
+                            {copiedId === `iapi-${b.id}` ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />} API: {b.apiKey}
+                          </button>
+                          {b.secretKey && (
+                            <div className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-300 px-2.5 py-1 font-mono text-[11px] font-bold text-slate-800">
+                              <span>SEC: {secVisible ? b.secretKey : '••••••••••••'}</span>
+                              <button type="button" onClick={() => toggleReveal(`isec-${b.id}`)} className="text-blue-600 ml-1">
+                                {secVisible ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                              </button>
+                              <button type="button" onClick={() => copy(b.secretKey, `isec-${b.id}`)} className="text-slate-600 ml-0.5">
+                                {copiedId === `isec-${b.id}` ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-slate-500 font-semibold">VPS IPs:</span>
+                          {b.allowedIps?.length > 0 ? b.allowedIps.map((ip: string) => (
+                            <span key={ip} className={`rounded-md border px-2 py-0.5 font-mono font-bold ${brandActive ? 'bg-emerald-100 border-emerald-300 text-emerald-800' : 'bg-slate-200 border-slate-300 text-slate-600 line-through'}`}>{ip}</span>
+                          )) : <span className="text-red-600 font-bold">No IP whitelisted (API Blocked)</span>}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Wallet className="h-3.5 w-3.5 text-slate-400" />
+                          {b.walletSettings?.length > 0 ? b.walletSettings.map((w: any) => (
+                            <span key={w.id} className={`rounded-md px-2 py-0.5 border ${w.isActive ? 'bg-white border-slate-300 text-slate-800' : 'bg-red-50 border-red-200 text-red-500 line-through'}`}>
+                              <b className="uppercase">{w.gatewayCode}</b> ({w.accountType}): {w.accountValue}
+                            </span>
+                          )) : <span className="text-slate-500">No numbers added</span>}
+                        </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-slate-500 font-semibold">VPS IPs:</span>
-                        {b.allowedIps?.length > 0 ? b.allowedIps.map((ip: string) => (
-                          <span key={ip} className="rounded-md bg-emerald-100 border border-emerald-300 px-2 py-0.5 font-mono font-bold text-emerald-800">{ip}</span>
-                        )) : <span className="text-red-600 font-bold">No IP whitelisted (API Blocked)</span>}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Wallet className="h-3.5 w-3.5 text-slate-400" />
-                        {b.walletSettings?.length > 0 ? b.walletSettings.map((w: any) => (
-                          <span key={w.id} className={`rounded-md px-2 py-0.5 border ${w.isActive ? 'bg-white border-slate-300 text-slate-800' : 'bg-red-50 border-red-200 text-red-500 line-through'}`}>
-                            <b className="uppercase">{w.gatewayCode}</b> ({w.accountType}): {w.accountValue}
-                          </span>
-                        )) : <span className="text-slate-500">No numbers added</span>}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">

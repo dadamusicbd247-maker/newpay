@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
+import { clientCredOptionKey, encryptClientPassword } from '../../common/cred-vault';
 
 @Injectable()
 export class AuthService {
@@ -168,6 +169,11 @@ export class AuthService {
     }
     const passwordHash = await bcrypt.hash(newPassword, 10);
     await this.prisma.user.update({ where: { id }, data: { passwordHash } });
+    await this.prisma.systemOption.upsert({
+      where: { key: clientCredOptionKey(id) },
+      update: { value: encryptClientPassword(newPassword) },
+      create: { key: clientCredOptionKey(id), value: encryptClientPassword(newPassword) },
+    });
     return { success: true, message: 'Password updated successfully' };
   }
 }

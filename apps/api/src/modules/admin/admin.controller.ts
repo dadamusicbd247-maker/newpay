@@ -197,6 +197,16 @@ export class AdminController {
     return this.admin.deleteDeviceByAdmin(id);
   }
 
+  @Get('brands')
+  listAllBrands() {
+    return this.admin.listAllBrands();
+  }
+
+  @Post('brands/:id/toggle')
+  toggleBrand(@Param('id') id: string) {
+    return this.admin.toggleBrandStatus(id);
+  }
+
   @Get('webhooks')
   listWebhooks() {
     return this.admin.listWebhooks();

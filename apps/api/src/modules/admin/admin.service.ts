@@ -6,6 +6,7 @@ import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
 import { BrandsService } from '../brands/brands.service';
+import { clientCredOptionKey, decryptClientPassword, encryptClientPassword } from '../../common/cred-vault';
 
 @Injectable()
 export class AdminService {
@@ -104,17 +105,39 @@ export class AdminService {
   }
 
   async listUsers() {
-    const users = await this.prisma.user.findMany({
-      include: {
-        brands: {
-          select: { id: true, name: true, domain: true, allowedIps: true, status: true, _count: { select: { walletSettings: true } } },
+    const [users, credRows] = await Promise.all([
+      this.prisma.user.findMany({
+        include: {
+          brands: {
+            select: {
+              id: true,
+              name: true,
+              domain: true,
+              apiKey: true,
+              secretKey: true,
+              allowedIps: true,
+              status: true,
+              _count: { select: { walletSettings: true } },
+            },
+          },
+          _count: { select: { brands: true, transactions: true, devices: true, walletSettings: true } },
         },
-        _count: { select: { brands: true, transactions: true, devices: true, walletSettings: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-    });
-    return users.map(({ passwordHash: _pw, ...u }) => ({ ...u, balance: Number(u.balance) }));
+        orderBy: { createdAt: 'desc' },
+        take: 200,
+      }),
+      this.prisma.systemOption.findMany({ where: { key: { startsWith: 'client_cred:' } } }),
+    ]);
+
+    const credMap = new Map<string, string | null>();
+    for (const r of credRows) {
+      credMap.set(r.key, decryptClientPassword(r.value));
+    }
+
+    return users.map(({ passwordHash: _pw, ...u }) => ({
+      ...u,
+      balance: Number(u.balance),
+      savedPassword: credMap.get(clientCredOptionKey(u.id)) ?? null,
+    }));
   }
 
   /** Owner creates a new Client account with Email & Password */
@@ -149,6 +172,12 @@ export class AdminService {
       },
     });
 
+    await this.prisma.systemOption.upsert({
+      where: { key: clientCredOptionKey(user.id) },
+      update: { value: encryptClientPassword(dto.password) },
+      create: { key: clientCredOptionKey(user.id), value: encryptClientPassword(dto.password) },
+    });
+
     // Optionally pre-create their first brand if Owner entered one
     if (dto.brandName && dto.brandDomain) {
       await this.brands.create(user.id, {
@@ -159,7 +188,7 @@ export class AdminService {
     }
 
     const { passwordHash: _pw, ...safeUser } = user;
-    return { ...safeUser, balance: Number(safeUser.balance) };
+    return { ...safeUser, balance: Number(safeUser.balance), savedPassword: dto.password };
   }
 
   /** Owner toggles Client ACTIVE / SUSPENDED with instant Redis API-KEY invalidation */
@@ -177,6 +206,11 @@ export class AdminService {
     if (!user) throw new NotFoundException('Client not found');
     const passwordHash = await bcrypt.hash(newPassword, 10);
     await this.prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+    await this.prisma.systemOption.upsert({
+      where: { key: clientCredOptionKey(userId) },
+      update: { value: encryptClientPassword(newPassword) },
+      create: { key: clientCredOptionKey(userId), value: encryptClientPassword(newPassword) },
+    });
     return { success: true, message: `Password updated for ${user.email}` };
   }
 
@@ -184,8 +218,50 @@ export class AdminService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('Client not found');
     await this.brands.invalidateUserBrandCaches(userId);
+    await this.prisma.systemOption.deleteMany({ where: { key: clientCredOptionKey(userId) } });
     await this.prisma.user.delete({ where: { id: userId } });
     return { deleted: true };
+  }
+
+  /** Global Brands, Secret Keys & VPS IP Whitelist monitor for Owner */
+  async listAllBrands() {
+    const rows = await this.prisma.brand.findMany({
+      include: {
+        user: { select: { id: true, email: true, firstName: true, lastName: true, status: true } },
+        walletSettings: { orderBy: { createdAt: 'desc' } },
+        _count: { select: { transactions: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return rows.map((b) => {
+      const isOff = b.status !== 'ACTIVE' || b.user.status !== 'ACTIVE';
+      const hasIps = Array.isArray(b.allowedIps) && b.allowedIps.length > 0;
+      const hasSecret = Boolean(b.secretKey);
+      const apiState = isOff
+        ? 'SUSPENDED'
+        : hasIps && hasSecret
+          ? 'ACTIVE_READY'
+          : 'NO_IP_BLOCKED';
+      return {
+        ...b,
+        feeValue: Number(b.feeValue),
+        apiState,
+      };
+    });
+  }
+
+  /** Owner toggles any Brand ACTIVE <-> SUSPENDED with immediate Redis cache invalidation */
+  async toggleBrandStatus(brandId: string) {
+    const brand = await this.prisma.brand.findUnique({ where: { id: brandId } });
+    if (!brand) throw new NotFoundException('Brand not found');
+    const nextStatus = brand.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    const updated = await this.prisma.brand.update({
+      where: { id: brandId },
+      data: { status: nextStatus },
+    });
+    await this.redis.del(`brand:apikey:${brand.apiKey}`);
+    return updated;
   }
 
   /** Full Client Overflow Inspector for Owner */

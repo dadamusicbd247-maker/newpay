@@ -1,6 +1,5 @@
 'use client';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Lock, Mail, ShieldCheck, Smartphone, Zap } from 'lucide-react';
 import { apiFetch, getToken, setToken } from '@/lib/api';
@@ -38,7 +37,7 @@ export default function ClientPortalLoginPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-sky-50/70 to-blue-100/50 text-slate-900 flex flex-col">
-      {/* Top Bar */}
+      {/* Top Bar — Clean Brand Only (No API Docs or Owner links outside login) */}
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-5">
         <div className="flex items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-blue-500/20">
@@ -48,20 +47,6 @@ export default function ClientPortalLoginPage() {
             <div className="text-lg font-black tracking-tight leading-none text-slate-900">BijliPay</div>
             <div className="text-[11px] text-blue-600 font-semibold">Client Payment Portal</div>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link
-            href="/docs"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
-          >
-            API Docs
-          </Link>
-          <Link
-            href="/owner"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
-          >
-            <ShieldCheck className="h-3.5 w-3.5 text-blue-600" /> Owner Panel
-          </Link>
         </div>
       </header>
 
