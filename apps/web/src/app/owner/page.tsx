@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
+  BookOpen,
   Check,
   Copy,
   Eye,
@@ -25,8 +26,9 @@ import {
   Zap,
 } from 'lucide-react';
 import { apiFetch, clearToken, getToken, setToken } from '@/lib/api';
+import ApiDocsPanel from '@/components/ApiDocsPanel';
 
-type OwnerTab = 'overview' | 'clients' | 'gateways' | 'webhooks' | 'security';
+type OwnerTab = 'overview' | 'clients' | 'gateways' | 'webhooks' | 'docs' | 'security';
 
 export default function OwnerPanelPage() {
   const [authed, setAuthed] = useState(false);
@@ -284,6 +286,7 @@ export default function OwnerPanelPage() {
     { id: 'clients', label: 'Clients Control', icon: Users, badge: users.length },
     { id: 'gateways', label: 'Gateways', icon: Zap },
     { id: 'webhooks', label: 'Webhook Logs', icon: Activity },
+    { id: 'docs', label: 'API Docs', icon: BookOpen },
     { id: 'security', label: 'Owner Security', icon: Lock },
   ];
 
@@ -624,6 +627,8 @@ export default function OwnerPanelPage() {
           </div>
         )}
 
+        {tab === 'docs' && <ApiDocsPanel mode="owner" />}
+
         {tab === 'security' && (
           <form onSubmit={handleChangeOwnerPassword} className="max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs space-y-4">
             <h2 className="text-base font-black text-slate-900">Change Owner Password</h2>
@@ -640,7 +645,7 @@ export default function OwnerPanelPage() {
           ['overview', 'Home', LayoutDashboard],
           ['clients', 'Clients', Users],
           ['gateways', 'Gateways', Zap],
-          ['webhooks', 'Logs', Activity],
+          ['docs', 'API Docs', BookOpen],
           ['security', 'Security', Lock],
         ] as [OwnerTab, string, any][]).map(([id, label, Icon]) => (
           <button

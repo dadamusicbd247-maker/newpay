@@ -27,7 +27,8 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { API_URL, apiFetch, clearToken, getToken } from '@/lib/api';
+import { apiFetch, clearToken, getToken } from '@/lib/api';
+import ApiDocsPanel from '@/components/ApiDocsPanel';
 
 type Tab = 'overview' | 'brands' | 'wallets' | 'devices' | 'transactions' | 'docs' | 'security';
 
@@ -55,7 +56,6 @@ export default function ClientDashboardPage() {
   const [testAmount, setTestAmount] = useState('100');
   const [testBrandId, setTestBrandId] = useState('');
   const [testPayUrl, setTestPayUrl] = useState('');
-  const [docsBrandId, setDocsBrandId] = useState('');
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '' });
 
   const loadAll = useCallback(async () => {
@@ -76,7 +76,6 @@ export default function ClientDashboardPage() {
       setBankProofs(bp);
       if (b.length > 0) {
         setTestBrandId((prev) => prev || b[0].id);
-        setDocsBrandId((prev) => prev || b[0].id);
         setWalletForm((prev) => ({ ...prev, brandId: prev.brandId || b[0].id }));
       }
     } catch {
@@ -139,7 +138,6 @@ export default function ClientDashboardPage() {
     { id: 'security', label: 'Password', icon: Lock },
   ];
 
-  const activeDocBrand = brands.find((b) => b.id === docsBrandId) || brands[0];
   const allWallets = brands.flatMap((b) => (b.walletSettings || []).map((w: any) => ({ ...w, brandName: b.name })));
 
   return (
@@ -698,64 +696,7 @@ export default function ClientDashboardPage() {
         )}
 
         {/* LIVE API DOCS */}
-        {tab === 'docs' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h1 className="text-xl font-black">Developer API Integration Docs</h1>
-                <p className="text-xs text-slate-500">Every API request requires <b>API-KEY</b> + <b>X-SECRET-KEY</b> from a <b>Whitelisted VPS IP</b>.</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <select value={docsBrandId} onChange={(e) => setDocsBrandId(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold">
-                  {brands.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                </select>
-                <a href={`${API_URL}/api/docs`} target="_blank" className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white">Swagger ↗</a>
-              </div>
-            </div>
-
-            {activeDocBrand && (
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-slate-200 bg-slate-950 p-5 text-slate-100">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-cyan-400">1. Create Payment (POST {API_URL}/api/payment/create)</span>
-                    <button
-                      onClick={() =>
-                        copy(
-                          `curl -X POST ${API_URL}/api/payment/create \\\n  -H "Content-Type: application/json" \\\n  -H "API-KEY: ${activeDocBrand.apiKey}" \\\n  -H "X-SECRET-KEY: ${activeDocBrand.secretKey || 'YOUR_SECRET_KEY'}" \\\n  -d '{"cus_name":"Customer","cus_email":"user@site.com","amount":500,"success_url":"https://${activeDocBrand.domain}/success","cancel_url":"https://${activeDocBrand.domain}/cancel","webhook_url":"https://${activeDocBrand.domain}/api/webhook"}'`,
-                          'doc-create',
-                        )
-                      }
-                      className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-cyan-300"
-                    >
-                      {copiedId === 'doc-create' ? 'Copied!' : 'Copy cURL'}
-                    </button>
-                  </div>
-                  <pre className="mt-3 overflow-x-auto text-xs text-emerald-300">{`curl -X POST ${API_URL}/api/payment/create \\
-  -H "Content-Type: application/json" \\
-  -H "API-KEY: ${activeDocBrand.apiKey}" \\
-  -H "X-SECRET-KEY: ${activeDocBrand.secretKey || 'GENERATE_SECRET_KEY_FIRST'}" \\
-  -d '{
-    "cus_name": "Customer Name",
-    "cus_email": "customer@example.com",
-    "amount": 500,
-    "success_url": "https://${activeDocBrand.domain}/payment/success",
-    "cancel_url": "https://${activeDocBrand.domain}/payment/cancel",
-    "webhook_url": "https://${activeDocBrand.domain}/api/wallet/bijlipay/callback"
-  }'`}</pre>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-slate-950 p-5 text-slate-100">
-                  <span className="text-xs font-bold text-cyan-400">2. Verify Payment (POST {API_URL}/api/payment/verify)</span>
-                  <pre className="mt-3 overflow-x-auto text-xs text-cyan-200">{`curl -X POST ${API_URL}/api/payment/verify \\
-  -H "Content-Type: application/json" \\
-  -H "API-KEY: ${activeDocBrand.apiKey}" \\
-  -H "X-SECRET-KEY: ${activeDocBrand.secretKey || 'GENERATE_SECRET_KEY_FIRST'}" \\
-  -d '{"transaction_id": "BP..."}'`}</pre>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+        {tab === 'docs' && <ApiDocsPanel brands={brands} mode="client" />}
 
         {/* CHANGE PASSWORD */}
         {tab === 'security' && (

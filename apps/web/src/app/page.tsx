@@ -49,12 +49,20 @@ export default function ClientPortalLoginPage() {
             <div className="text-[11px] text-blue-600 font-semibold">Client Payment Portal</div>
           </div>
         </div>
-        <Link
-          href="/owner"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
-        >
-          <ShieldCheck className="h-3.5 w-3.5 text-blue-600" /> Owner Panel
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/docs"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+          >
+            API Docs
+          </Link>
+          <Link
+            href="/owner"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-blue-600" /> Owner Panel
+          </Link>
+        </div>
       </header>
 
       {/* Main Content */}
