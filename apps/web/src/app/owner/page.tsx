@@ -234,6 +234,42 @@ export default function OwnerPanelPage() {
     }
   }
 
+  async function handleRotateBrandKey(b: any) {
+    if (!confirm(`Rotate API-KEY for "${b.name}"? The client website .env must be updated with the new API-KEY.`)) return;
+    try {
+      await apiFetch(`/admin/brands/${b.id}/rotate-key`, { method: 'POST', authRole: 'admin' });
+      setNotice(`Rotated API-KEY for "${b.name}".`);
+      await loadAll();
+      if (inspected?.client?.id) openInspector(inspected.client.id);
+    } catch (err: any) {
+      setNotice(`Error: ${err.message}`);
+    }
+  }
+
+  async function handleRotateBrandSecret(b: any) {
+    if (!confirm(`Regenerate X-SECRET-KEY for "${b.name}"? The client website .env must be updated with the new SECRET-KEY.`)) return;
+    try {
+      await apiFetch(`/admin/brands/${b.id}/rotate-secret`, { method: 'POST', authRole: 'admin' });
+      setNotice(`Regenerated X-SECRET-KEY for "${b.name}".`);
+      await loadAll();
+      if (inspected?.client?.id) openInspector(inspected.client.id);
+    } catch (err: any) {
+      setNotice(`Error: ${err.message}`);
+    }
+  }
+
+  async function handleDeleteBrand(b: any) {
+    if (!confirm(`Permanently DELETE brand "${b.name}" (${b.domain}) and all its payment numbers?`)) return;
+    try {
+      await apiFetch(`/admin/brands/${b.id}`, { method: 'DELETE', authRole: 'admin' });
+      setNotice(`Deleted brand "${b.name}" permanently.`);
+      await loadAll();
+      if (inspected?.client?.id) openInspector(inspected.client.id);
+    } catch (err: any) {
+      setNotice(`Error: ${err.message}`);
+    }
+  }
+
   async function handleDeleteClient(u: any) {
     if (!confirm(`Permanently delete ${u.email} and all their brands/wallets?`)) return;
     await apiFetch(`/admin/users/${u.id}`, { method: 'DELETE', authRole: 'admin' });
@@ -938,23 +974,38 @@ export default function OwnerPanelPage() {
                               Client: <b className="text-blue-600 font-mono">{b.user?.email}</b> ({b.user?.status}) · {b._count?.transactions ?? 0} Tx · {activeWallets}/{(b.walletSettings || []).length} Active Numbers
                             </p>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleBrand(b)}
-                            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
-                              b.status === 'ACTIVE'
-                                ? 'bg-red-50 border border-red-200 text-red-700 hover:bg-red-100'
-                                : 'bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100'
-                            }`}
-                          >
-                            <Power className="h-3.5 w-3.5" /> {b.status === 'ACTIVE' ? 'Turn OFF Brand' : 'Turn ON Brand'}
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleBrand(b)}
+                              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${
+                                b.status === 'ACTIVE'
+                                  ? 'bg-red-50 border border-red-200 text-red-700 hover:bg-red-100'
+                                  : 'bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                              }`}
+                            >
+                              <Power className="h-3.5 w-3.5" /> {b.status === 'ACTIVE' ? 'Turn OFF' : 'Turn ON'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBrand(b)}
+                              title="Delete Brand Permanently"
+                              className="inline-flex items-center rounded-xl border border-red-200 bg-white p-2 text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
 
                         <div className="grid gap-2.5 lg:grid-cols-2">
                           <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
                             <div className="min-w-0">
-                              <div className="text-[10px] font-bold uppercase text-slate-400">API-KEY</div>
+                              <div className="flex items-center gap-2 text-[10px] font-bold uppercase text-slate-400">
+                                <span>API-KEY</span>
+                                <button type="button" onClick={() => handleRotateBrandKey(b)} className="text-blue-600 hover:underline normal-case">
+                                  Rotate
+                                </button>
+                              </div>
                               <div className="font-mono font-bold text-slate-900 truncate">{b.apiKey}</div>
                             </div>
                             <button
@@ -975,6 +1026,9 @@ export default function OwnerPanelPage() {
                                 ) : (
                                   <span className="rounded bg-red-100 px-1.5 text-[9px] text-red-700">MISSING</span>
                                 )}
+                                <button type="button" onClick={() => handleRotateBrandSecret(b)} className="text-blue-600 hover:underline normal-case ml-1">
+                                  {b.secretKey ? 'Regenerate' : 'Generate'}
+                                </button>
                               </div>
                               <div className="font-mono font-bold text-slate-900 truncate">
                                 {b.secretKey ? (secReveal ? b.secretKey : '••••••••••••••••••••••••••••') : 'Not generated'}
@@ -1170,15 +1224,39 @@ export default function OwnerPanelPage() {
                               {b.status}
                             </span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleBrand(b)}
-                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold ${
-                              b.status === 'ACTIVE' ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'
-                            }`}
-                          >
-                            <Power className="h-3 w-3" /> {b.status === 'ACTIVE' ? 'Turn OFF' : 'Turn ON'}
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleBrand(b)}
+                              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold ${
+                                b.status === 'ACTIVE' ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                              }`}
+                            >
+                              <Power className="h-3 w-3" /> {b.status === 'ACTIVE' ? 'Turn OFF' : 'Turn ON'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRotateBrandKey(b)}
+                              className="rounded-lg border border-blue-200 bg-white px-2 py-1 text-[10px] font-bold text-blue-700 hover:bg-blue-50"
+                            >
+                              Rotate API
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRotateBrandSecret(b)}
+                              className="rounded-lg border border-blue-200 bg-white px-2 py-1 text-[10px] font-bold text-blue-700 hover:bg-blue-50"
+                            >
+                              Regen Secret
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBrand(b)}
+                              title="Delete Brand"
+                              className="rounded-lg border border-red-200 bg-white p-1 text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap gap-2">

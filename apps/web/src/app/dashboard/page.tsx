@@ -10,7 +10,6 @@ import {
   Eye,
   EyeOff,
   ExternalLink,
-  KeyRound,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -422,28 +421,17 @@ export default function ClientDashboardPage() {
                         <h3 className="text-base font-black text-slate-900">{b.name}</h3>
                         <p className="text-xs text-slate-500">{b.domain} · {b.currency}</p>
                       </div>
-                      <button
-                        onClick={() => {
-                          if (!confirm(`Delete brand "${b.name}"?`)) return;
-                          runAction(() => apiFetch(`/merchant/brands/${b.id}`, { method: 'DELETE', authRole: 'merchant' }), 'Brand deleted.');
-                        }}
-                        className="rounded-lg border border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-bold text-slate-500">
+                        <Lock className="h-3 w-3" /> Keys Locked (Admin Managed)
+                      </span>
                     </div>
 
-                    {/* API Key & Secret Key */}
+                    {/* API Key & Secret Key (Read-Only + Copy for Client; Rotate/Delete is Admin-Only) */}
                     <div className="grid gap-3 md:grid-cols-2">
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                         <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
                           <span>API-KEY (Header: API-KEY)</span>
-                          <button
-                            onClick={() => runAction(() => apiFetch(`/merchant/brands/${b.id}/rotate-key`, { method: 'POST', authRole: 'merchant' }), 'API-KEY rotated!')}
-                            className="text-blue-600 hover:underline"
-                          >
-                            Rotate
-                          </button>
+                          <span className="text-[10px] font-semibold text-emerald-700">Active</span>
                         </div>
                         <div className="mt-1.5 flex items-center justify-between gap-2">
                           <code className="truncate font-mono text-xs font-bold text-slate-900">{b.apiKey}</code>
@@ -456,16 +444,11 @@ export default function ClientDashboardPage() {
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
                         <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
                           <span>SECRET-KEY (Header: X-SECRET-KEY)</span>
-                          <button
-                            onClick={() => runAction(() => apiFetch(`/merchant/brands/${b.id}/generate-secret`, { method: 'POST', authRole: 'merchant' }), 'New Secret Key generated!')}
-                            className="inline-flex items-center gap-1 text-blue-600 hover:underline"
-                          >
-                            <KeyRound className="h-3 w-3" /> {b.secretKey ? 'Regenerate' : 'Generate'}
-                          </button>
+                          <span className="text-[10px] font-semibold text-emerald-700">Active</span>
                         </div>
                         <div className="mt-1.5 flex items-center justify-between gap-2">
                           <code className="truncate font-mono text-xs font-bold text-slate-900">
-                            {b.secretKey ? (secretShown ? b.secretKey : '••••••••••••••••••••••••') : 'Not generated yet'}
+                            {b.secretKey ? (secretShown ? b.secretKey : '••••••••••••••••••••••••') : 'Contact Owner'}
                           </code>
                           {b.secretKey && (
                             <div className="flex shrink-0 items-center gap-1.5">

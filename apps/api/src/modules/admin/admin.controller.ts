@@ -227,6 +227,21 @@ export class AdminController {
     return this.admin.toggleBrandStatus(id);
   }
 
+  @Post('brands/:id/rotate-key')
+  rotateBrandKey(@Param('id') id: string) {
+    return this.admin.rotateBrandApiKey(id);
+  }
+
+  @Post('brands/:id/rotate-secret')
+  rotateBrandSecret(@Param('id') id: string) {
+    return this.admin.rotateBrandSecretKey(id);
+  }
+
+  @Delete('brands/:id')
+  deleteBrand(@Param('id') id: string) {
+    return this.admin.deleteBrandByAdmin(id);
+  }
+
   @Get('webhooks')
   listWebhooks() {
     return this.admin.listWebhooks();

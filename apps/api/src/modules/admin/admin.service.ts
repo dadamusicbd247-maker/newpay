@@ -264,6 +264,41 @@ export class AdminService {
     return updated;
   }
 
+  /** Owner-only: Rotate Brand API-KEY */
+  async rotateBrandApiKey(brandId: string) {
+    const brand = await this.prisma.brand.findUnique({ where: { id: brandId } });
+    if (!brand) throw new NotFoundException('Brand not found');
+    const newApiKey = 'bp_live_' + crypto.randomBytes(18).toString('hex');
+    const updated = await this.prisma.brand.update({
+      where: { id: brandId },
+      data: { apiKey: newApiKey },
+    });
+    await this.redis.del(`brand:apikey:${brand.apiKey}`);
+    return updated;
+  }
+
+  /** Owner-only: Regenerate Brand X-SECRET-KEY */
+  async rotateBrandSecretKey(brandId: string) {
+    const brand = await this.prisma.brand.findUnique({ where: { id: brandId } });
+    if (!brand) throw new NotFoundException('Brand not found');
+    const newSecret = 'bp_sec_' + crypto.randomBytes(24).toString('hex');
+    const updated = await this.prisma.brand.update({
+      where: { id: brandId },
+      data: { secretKey: newSecret },
+    });
+    await this.redis.del(`brand:apikey:${brand.apiKey}`);
+    return updated;
+  }
+
+  /** Owner-only: Delete Brand permanently */
+  async deleteBrandByAdmin(brandId: string) {
+    const brand = await this.prisma.brand.findUnique({ where: { id: brandId } });
+    if (!brand) throw new NotFoundException('Brand not found');
+    await this.redis.del(`brand:apikey:${brand.apiKey}`);
+    await this.prisma.brand.delete({ where: { id: brandId } });
+    return { deleted: true };
+  }
+
   /** Full Client Overflow Inspector for Owner */
   async getClientOverview(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });

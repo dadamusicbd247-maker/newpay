@@ -73,21 +73,6 @@ export class BrandsController {
     return this.brands.create(user.id, dto);
   }
 
-  @Delete('brands/:id')
-  remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
-    return this.brands.deleteBrand(user.id, id);
-  }
-
-  @Post('brands/:id/rotate-key')
-  rotateKey(@CurrentUser() user: AuthUser, @Param('id') id: string) {
-    return this.brands.rotateKey(user.id, id);
-  }
-
-  @Post('brands/:id/generate-secret')
-  generateSecret(@CurrentUser() user: AuthUser, @Param('id') id: string) {
-    return this.brands.generateSecretKey(user.id, id);
-  }
-
   @Post('brands/:id/ips')
   addIp(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: IpWhitelistDto) {
     return this.brands.addAllowedIp(user.id, id, dto.ip);
