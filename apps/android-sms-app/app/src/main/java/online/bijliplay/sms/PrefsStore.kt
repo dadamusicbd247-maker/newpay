@@ -17,6 +17,7 @@ object PrefsStore {
     private const val KEY_DELETED_BY_ADMIN = "deleted_by_admin"
     private const val KEY_ADMIN_NOTICE = "admin_notice"
     private const val KEY_SYNCED_COUNT = "synced_count"
+    private const val KEY_SYNCED_IDS = "synced_sms_ids"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
@@ -72,6 +73,21 @@ object PrefsStore {
         val next = getSyncedCount(ctx) + 1
         prefs(ctx).edit().putInt(KEY_SYNCED_COUNT, next).apply()
         notifyStateChanged(ctx)
+    }
+
+    @Synchronized
+    fun isSmsSynced(ctx: Context, smsKey: String): Boolean {
+        val set = prefs(ctx).getStringSet(KEY_SYNCED_IDS, emptySet()) ?: emptySet()
+        return set.contains(smsKey)
+    }
+
+    @Synchronized
+    fun markSmsSynced(ctx: Context, smsKey: String) {
+        val current = prefs(ctx).getStringSet(KEY_SYNCED_IDS, emptySet())?.toMutableSet() ?: mutableSetOf()
+        current.add(smsKey)
+        // Keep last 200 entries so SharedPreferences stays tiny
+        val trimmed = if (current.size > 200) current.toList().takeLast(200).toSet() else current
+        prefs(ctx).edit().putStringSet(KEY_SYNCED_IDS, trimmed).apply()
     }
 
     fun getDeviceId(ctx: Context): String {

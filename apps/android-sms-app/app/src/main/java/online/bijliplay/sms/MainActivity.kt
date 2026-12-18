@@ -105,6 +105,9 @@ class MainActivity : AppCompatActivity() {
         }
         renderUi()
         if (PrefsStore.isPaired(this) && !PrefsStore.isDeletedByAdmin(this)) {
+            if (PrefsStore.isSyncEnabled(this)) {
+                SmsSyncService.start(this)
+            }
             syncServerStateQuietly()
         }
     }
@@ -333,7 +336,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun hasSmsPermission(): Boolean {
-        return ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun requestRequiredPermissions() {

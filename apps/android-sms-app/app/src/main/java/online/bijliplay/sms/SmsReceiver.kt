@@ -55,8 +55,12 @@ class SmsReceiver : BroadcastReceiver() {
                     if (fullBody.isBlank()) continue
                     if (!isPaymentSms(sender, fullBody)) continue
 
+                    val dedupeKey = "bcast_${sender.lowercase()}_${fullBody.hashCode()}"
+                    if (PrefsStore.isSmsSynced(appCtx, dedupeKey)) continue
+
                     val res = ApiClient.sendSmsWithRetry(appCtx, sender, fullBody)
                     if (res.ok) {
+                        PrefsStore.markSmsSynced(appCtx, dedupeKey)
                         PrefsStore.incrementSyncedCount(appCtx)
                     } else if (res.code == "ADMIN_DISABLED") {
                         PrefsStore.unlockByAdminOff(appCtx, "Turned OFF by Admin. Re-enter Email & Device Key when enabled.")
