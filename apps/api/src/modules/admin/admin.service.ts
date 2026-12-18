@@ -18,9 +18,13 @@ export class AdminService {
     @InjectQueue('sms-ingest-queue') private readonly smsQueue: Queue,
   ) {}
 
-  private async isDeviceOnline(deviceId: string): Promise<boolean> {
+  private async isDeviceOnline(deviceId: string, lastSeenAt?: Date | null): Promise<boolean> {
     const val = await this.redis.getJson<{ online: boolean }>(`device:online:${deviceId}`);
-    return Boolean(val?.online);
+    if (val !== null) return Boolean(val.online);
+    if (lastSeenAt) {
+      return Date.now() - new Date(lastSeenAt).getTime() <= 180_000;
+    }
+    return false;
   }
 
   async getDashboard() {
@@ -62,10 +66,17 @@ export class AdminService {
       }),
     ]);
 
-    const allDevices = await this.prisma.device.findMany({
-      include: { user: { select: { id: true, email: true, firstName: true, lastName: true, status: true } } },
-      orderBy: { lastSeenAt: 'desc' },
-    });
+    const [allDevices, recentSmsLogs] = await Promise.all([
+      this.prisma.device.findMany({
+        include: { user: { select: { id: true, email: true, firstName: true, lastName: true, status: true } } },
+        orderBy: { lastSeenAt: 'desc' },
+      }),
+      this.prisma.smsLog.findMany({
+        include: { user: { select: { email: true, firstName: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 40,
+      }),
+    ]);
     const liveDevices = await Promise.all(
       allDevices.map(async (d) => ({
         id: d.id,
@@ -74,7 +85,7 @@ export class AdminService {
         deviceKey: d.deviceKey,
         status: d.status,
         lastSeenAt: d.lastSeenAt,
-        isOnline: d.status === 'ACTIVE' && d.user.status === 'ACTIVE' && (await this.isDeviceOnline(d.id)),
+        isOnline: d.status === 'ACTIVE' && d.user.status === 'ACTIVE' && (await this.isDeviceOnline(d.id, d.lastSeenAt)),
         user: d.user,
       })),
     );
@@ -101,6 +112,10 @@ export class AdminService {
       },
       recentTransactions: recentTransactions.map((t) => ({ ...t, amount: Number(t.amount) })),
       liveDevices,
+      recentSmsLogs: recentSmsLogs.map((s) => ({
+        ...s,
+        parsedAmount: s.parsedAmount !== null ? Number(s.parsedAmount) : null,
+      })),
     };
   }
 
@@ -120,6 +135,9 @@ export class AdminService {
               _count: { select: { walletSettings: true } },
             },
           },
+          devices: {
+            select: { id: true, status: true, lastSeenAt: true },
+          },
           _count: { select: { brands: true, transactions: true, devices: true, walletSettings: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -133,11 +151,24 @@ export class AdminService {
       credMap.set(r.key, decryptClientPassword(r.value));
     }
 
-    return users.map(({ passwordHash: _pw, ...u }) => ({
-      ...u,
-      balance: Number(u.balance),
-      savedPassword: credMap.get(clientCredOptionKey(u.id)) ?? null,
-    }));
+    return Promise.all(
+      users.map(async ({ passwordHash: _pw, devices, ...u }) => {
+        let onlineDevices = 0;
+        if (u.status === 'ACTIVE') {
+          for (const d of devices) {
+            if (d.status === 'ACTIVE' && (await this.isDeviceOnline(d.id, d.lastSeenAt))) {
+              onlineDevices++;
+            }
+          }
+        }
+        return {
+          ...u,
+          balance: Number(u.balance),
+          onlineDevices,
+          savedPassword: credMap.get(clientCredOptionKey(u.id)) ?? null,
+        };
+      }),
+    );
   }
 
   /** Owner creates a new Client account with Email & Password */
@@ -333,7 +364,7 @@ export class AdminService {
     const enrichedDevices = await Promise.all(
       devices.map(async (d) => ({
         ...d,
-        isOnline: d.status === 'ACTIVE' && user.status === 'ACTIVE' && (await this.isDeviceOnline(d.id)),
+        isOnline: d.status === 'ACTIVE' && user.status === 'ACTIVE' && (await this.isDeviceOnline(d.id, d.lastSeenAt)),
       })),
     );
 
@@ -363,7 +394,7 @@ export class AdminService {
     if (!dev) throw new NotFoundException('Device not found');
     const nextStatus = dev.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
     if (nextStatus !== 'ACTIVE') {
-      await this.redis.del(`device:online:${deviceId}`);
+      await this.redis.setJson(`device:online:${deviceId}`, { online: false }, 600);
     }
     return this.prisma.device.update({
       where: { id: deviceId },

@@ -33,7 +33,19 @@ import { BrandLogo, useSiteBranding } from '@/components/BrandLogo';
 import { CheckoutDesignConfig, DEFAULT_CHECKOUT_DESIGN } from '@/components/CheckoutCard';
 import { OwnerCheckoutCustomizer, OwnerGatewaysManager } from '@/components/OwnerCheckoutStudio';
 
-type OwnerTab = 'overview' | 'clients' | 'keys' | 'gateways' | 'checkout' | 'webhooks' | 'docs' | 'security';
+type OwnerTab = 'overview' | 'clients' | 'keys' | 'devices' | 'gateways' | 'checkout' | 'webhooks' | 'docs' | 'security';
+
+function timeAgo(iso?: string | null): string {
+  if (!iso) return 'Never';
+  const sec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (sec < 10) return 'Just now';
+  if (sec < 60) return `${sec}s ago`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h ago`;
+  return `${Math.floor(hr / 24)}d ago`;
+}
 
 export default function OwnerPanelPage() {
   const branding = useSiteBranding();
@@ -118,6 +130,22 @@ export default function OwnerPanelPage() {
       setChecking(false);
     }
   }, [loadAll]);
+
+  // Silent 10-second live auto-refresh so Android SMS Online/Offline updates automatically
+  useEffect(() => {
+    if (!authed) return;
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadAll();
+      }
+    }, 10_000);
+    const onFocus = () => loadAll();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [authed, loadAll]);
 
   function copy(text: string, id: string) {
     navigator.clipboard.writeText(text);
@@ -380,9 +408,11 @@ export default function OwnerPanelPage() {
     );
   }
 
-  const navItems: { id: OwnerTab; label: string; icon: any; badge?: number }[] = [
+  const onlineDevCount = dash?.stats?.onlineDevices ?? 0;
+  const navItems: { id: OwnerTab; label: string; icon: any; badge?: number | string; live?: boolean }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'clients', label: 'Clients Control', icon: Users, badge: users.length },
+    { id: 'devices', label: 'SMS Devices', icon: Smartphone, badge: onlineDevCount > 0 ? `${onlineDevCount} Live` : (dash?.stats?.totalDevices ?? 0), live: onlineDevCount > 0 },
     { id: 'keys', label: 'Keys & IPs', icon: Globe, badge: allBrands.length },
     { id: 'gateways', label: 'Gateways & Icons', icon: Zap },
     { id: 'checkout', label: 'Checkout Design', icon: Palette },
@@ -428,7 +458,11 @@ export default function OwnerPanelPage() {
                   }`}
                 >
                   <span className="flex items-center gap-2.5"><n.icon className="h-4 w-4" /> {n.label}</span>
-                  {n.badge !== undefined && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">{n.badge}</span>}
+                  {n.badge !== undefined && (
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${n.live ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'}`}>
+                      {n.badge}
+                    </span>
+                  )}
                 </button>
               ))}
             </nav>
@@ -461,7 +495,11 @@ export default function OwnerPanelPage() {
               }`}
             >
               <span className="flex items-center gap-2.5"><n.icon className="h-4 w-4" /> {n.label}</span>
-              {n.badge !== undefined && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">{n.badge}</span>}
+              {n.badge !== undefined && (
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${n.live ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'}`}>
+                  {n.badge}
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -649,7 +687,7 @@ export default function OwnerPanelPage() {
                         )}
                       </div>
                       <div className="text-[10px] text-slate-400">
-                        Last active: {d.lastSeenAt ? new Date(d.lastSeenAt).toLocaleString() : 'Never'}
+                        Last ping: <b className="text-slate-600">{timeAgo(d.lastSeenAt)}</b>
                       </div>
                       <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200/70">
                         <button
@@ -845,7 +883,12 @@ export default function OwnerPanelPage() {
                     <div className="mt-3 grid grid-cols-4 gap-2 text-center text-[11px]">
                       <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.brands}</div><div className="text-slate-500">Brands</div></div>
                       <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.walletSettings}</div><div className="text-slate-500">Numbers</div></div>
-                      <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.devices}</div><div className="text-slate-500">Devices</div></div>
+                      <div className="rounded-xl bg-slate-50 p-2 border border-slate-100">
+                        <div className="font-black text-slate-900">{u._count.devices}</div>
+                        <div className={`text-[10px] font-bold ${(u.onlineDevices ?? 0) > 0 ? 'text-emerald-600' : 'text-slate-500'}`}>
+                          {(u.onlineDevices ?? 0) > 0 ? `● ${u.onlineDevices} Online` : 'Devices'}
+                        </div>
+                      </div>
                       <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.transactions}</div><div className="text-slate-500">Tx</div></div>
                     </div>
                   </div>
@@ -1082,6 +1125,161 @@ export default function OwnerPanelPage() {
                     );
                   })
                 )}
+              </div>
+            </div>
+          );
+        })()}
+
+        {tab === 'devices' && dash && (() => {
+          const allDevs: any[] = dash.liveDevices || [];
+          const onlineCount = allDevs.filter((d) => d.isOnline).length;
+          const adminOffCount = allDevs.filter((d) => d.status !== 'ACTIVE').length;
+          const offlineCount = allDevs.length - onlineCount - adminOffCount;
+          const smsFeed: any[] = dash.recentSmsLogs || [];
+
+          return (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-xl sm:text-2xl font-black text-slate-900">Live Android SMS Devices</h1>
+                  <p className="text-xs text-slate-500">Real-time phone VPN connection status &amp; incoming MFS SMS stream</p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" /> Auto-refresh every 10s
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                  <div className="text-[11px] font-semibold text-slate-500">Total Phones</div>
+                  <div className="mt-1 text-2xl font-black text-slate-900">{allDevs.length}</div>
+                </div>
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                  <div className="text-[11px] font-semibold text-emerald-700">Online (Connected)</div>
+                  <div className="mt-1 text-2xl font-black text-emerald-700">{onlineCount}</div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="text-[11px] font-semibold text-slate-600">Offline</div>
+                  <div className="mt-1 text-2xl font-black text-slate-700">{Math.max(0, offlineCount)}</div>
+                </div>
+                <div className="rounded-2xl border border-red-200 bg-red-50/70 p-4">
+                  <div className="text-[11px] font-semibold text-red-700">OFF (Admin)</div>
+                  <div className="mt-1 text-2xl font-black text-red-700">{adminOffCount}</div>
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {allDevs.length === 0 ? (
+                  <div className="md:col-span-2 lg:col-span-3 rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                    No Android SMS devices registered yet.
+                  </div>
+                ) : (
+                  allDevs.map((d) => (
+                    <div
+                      key={d.id}
+                      className={`rounded-2xl border p-4 shadow-2xs space-y-3 text-xs ${
+                        d.status !== 'ACTIVE'
+                          ? 'border-red-200 bg-red-50/30'
+                          : d.isOnline
+                            ? 'border-emerald-300 bg-emerald-50/30'
+                            : 'border-slate-200 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <Smartphone className={`h-4 w-4 shrink-0 ${d.isOnline ? 'text-emerald-600' : 'text-slate-400'}`} />
+                            <span className="text-sm font-black text-slate-900 truncate">{d.name}</span>
+                          </div>
+                          <div className="mt-0.5 font-mono text-[11px] text-blue-600 truncate">{d.userEmail}</div>
+                        </div>
+                        {d.status !== 'ACTIVE' ? (
+                          <span className="shrink-0 rounded-full bg-red-100 border border-red-200 px-2.5 py-0.5 text-[10px] font-bold text-red-700">
+                            OFF (Admin)
+                          </span>
+                        ) : d.isOnline ? (
+                          <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> ONLINE
+                          </span>
+                        ) : (
+                          <span className="shrink-0 rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">
+                            OFFLINE
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                        <span className="font-mono text-[11px] text-slate-600 truncate">{d.deviceKey}</span>
+                        <button
+                          type="button"
+                          onClick={() => copy(d.deviceKey, `dkey-${d.id}`)}
+                          className="shrink-0 text-slate-600 hover:text-slate-900"
+                          title="Copy Device Key"
+                        >
+                          {copiedId === `dkey-${d.id}` ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span>Last ping: <b className={d.isOnline ? 'text-emerald-700' : 'text-slate-700'}>{timeAgo(d.lastSeenAt)}</b></span>
+                        {d.lastSeenAt && <span className="text-[10px] text-slate-400">{new Date(d.lastSeenAt).toLocaleTimeString()}</span>}
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-2 border-t border-slate-200/70">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleDevice(d)}
+                          className={`flex-1 inline-flex items-center justify-center gap-1 rounded-xl px-3 py-2 text-xs font-bold ${
+                            d.status === 'ACTIVE'
+                              ? 'bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100'
+                              : 'bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                          }`}
+                        >
+                          <Power className="h-3.5 w-3.5" /> {d.status === 'ACTIVE' ? 'Turn OFF' : 'Turn ON'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteDevice(d)}
+                          title="Delete Device Permanently"
+                          className="inline-flex items-center justify-center rounded-xl border border-red-200 bg-white px-3 py-2 text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Live Incoming MFS SMS Feed */}
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+                <h2 className="text-sm font-black text-slate-900">Recent Incoming MFS SMS Stream ({smsFeed.length})</h2>
+                <p className="text-[11px] text-slate-500">Every payment SMS forwarded from connected Android phones</p>
+                <div className="mt-3 space-y-2 text-xs max-h-96 overflow-y-auto">
+                  {smsFeed.length === 0 ? (
+                    <p className="text-slate-500 py-4 text-center">No payment SMS forwarded yet.</p>
+                  ) : (
+                    smsFeed.map((s) => (
+                      <div key={s.id} className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2 font-bold">
+                            <span className="rounded-md bg-blue-100 px-2 py-0.5 uppercase text-[10px] text-blue-800">{s.detectedMethod || s.address}</span>
+                            <span className="font-mono text-slate-900">TrxID: {s.parsedTrxId || '-'}</span>
+                            <span className="text-emerald-700">৳{s.parsedAmount ?? '?'}</span>
+                            <span className="text-slate-400 font-normal">· {s.user?.email}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] text-slate-400">{timeAgo(s.createdAt)}</span>
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${s.status === 'MATCHED' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>
+                              {s.status}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-600 break-words">{s.rawMessage}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           );

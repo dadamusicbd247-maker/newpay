@@ -20,13 +20,17 @@ export class DevicesService {
     return `device:online:${deviceId}`;
   }
 
-  async isDeviceOnline(deviceId: string): Promise<boolean> {
+  async isDeviceOnline(deviceId: string, lastSeenAt?: Date | null): Promise<boolean> {
     const val = await this.redis.getJson<{ online: boolean }>(this.onlineKey(deviceId));
-    return Boolean(val?.online);
+    if (val !== null) return Boolean(val.online);
+    if (lastSeenAt) {
+      return Date.now() - new Date(lastSeenAt).getTime() <= DEVICE_ONLINE_TTL_SEC * 1000;
+    }
+    return false;
   }
 
   async setDeviceOffline(deviceId: string): Promise<void> {
-    await this.redis.del(this.onlineKey(deviceId));
+    await this.redis.setJson(this.onlineKey(deviceId), { online: false }, 600);
   }
 
   async listDevices(userId: string) {
@@ -34,7 +38,7 @@ export class DevicesService {
     return Promise.all(
       rows.map(async (d) => ({
         ...d,
-        isOnline: d.status === 'ACTIVE' && (await this.isDeviceOnline(d.id)),
+        isOnline: d.status === 'ACTIVE' && (await this.isDeviceOnline(d.id, d.lastSeenAt)),
       })),
     );
   }

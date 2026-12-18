@@ -33,6 +33,18 @@ import { BrandLogo, useSiteBranding } from '@/components/BrandLogo';
 
 type Tab = 'overview' | 'brands' | 'wallets' | 'devices' | 'transactions' | 'docs' | 'security';
 
+function timeAgo(iso?: string | null): string {
+  if (!iso) return 'Never';
+  const sec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (sec < 10) return 'Just now';
+  if (sec < 60) return `${sec}s ago`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h ago`;
+  return `${Math.floor(hr / 24)}d ago`;
+}
+
 export default function ClientDashboardPage() {
   const router = useRouter();
   const branding = useSiteBranding();
@@ -92,6 +104,17 @@ export default function ClientDashboardPage() {
       return;
     }
     loadAll();
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        loadAll();
+      }
+    }, 10_000);
+    const onFocus = () => loadAll();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
   }, [loadAll, router]);
 
   function copy(text: string, id: string) {
@@ -659,7 +682,7 @@ export default function ClientDashboardPage() {
                       </div>
                       <div className="mt-1 font-mono text-slate-600 break-all">{d.deviceKey}</div>
                       <div className="text-[11px] text-slate-400">
-                        Email: {d.userEmail} {d.lastSeenAt ? `· Last active: ${new Date(d.lastSeenAt).toLocaleString()}` : ''}
+                        Email: {d.userEmail} · Last ping: <b className={d.isOnline ? 'text-emerald-600' : 'text-slate-600'}>{timeAgo(d.lastSeenAt)}</b>
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5">
