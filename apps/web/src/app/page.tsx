@@ -3,9 +3,11 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Lock, Mail, ShieldCheck, Smartphone, Zap } from 'lucide-react';
 import { apiFetch, getToken, setToken } from '@/lib/api';
+import { BrandLogo, useSiteBranding } from '@/components/BrandLogo';
 
 export default function ClientPortalLoginPage() {
   const router = useRouter();
+  const branding = useSiteBranding();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -40,11 +42,9 @@ export default function ClientPortalLoginPage() {
       {/* Top Bar — Clean Brand Only (No API Docs or Owner links outside login) */}
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-5">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-md shadow-blue-500/20">
-            <Zap className="h-5 w-5 fill-current" />
-          </div>
+          <BrandLogo size="md" />
           <div>
-            <div className="text-lg font-black tracking-tight leading-none text-slate-900">BijliPay</div>
+            <div className="text-lg font-black tracking-tight leading-none text-slate-900">{branding.brandName}</div>
             <div className="text-[11px] text-blue-600 font-semibold">Client Payment Portal</div>
           </div>
         </div>

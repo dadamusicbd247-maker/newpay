@@ -29,12 +29,14 @@ import {
 } from 'lucide-react';
 import { apiFetch, clearToken, getToken, setToken } from '@/lib/api';
 import ApiDocsPanel from '@/components/ApiDocsPanel';
+import { BrandLogo, useSiteBranding } from '@/components/BrandLogo';
 import { CheckoutDesignConfig, DEFAULT_CHECKOUT_DESIGN } from '@/components/CheckoutCard';
 import { OwnerCheckoutCustomizer, OwnerGatewaysManager } from '@/components/OwnerCheckoutStudio';
 
 type OwnerTab = 'overview' | 'clients' | 'keys' | 'gateways' | 'checkout' | 'webhooks' | 'docs' | 'security';
 
 export default function OwnerPanelPage() {
+  const branding = useSiteBranding();
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
 
@@ -292,11 +294,9 @@ export default function OwnerPanelPage() {
         <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 sm:p-8 shadow-xl shadow-slate-200/70">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-sm">
-                <Shield className="h-5 w-5" />
-              </div>
+              <BrandLogo size="md" />
               <div>
-                <h1 className="text-lg font-black leading-none text-slate-900">BijliPay Owner</h1>
+                <h1 className="text-lg font-black leading-none text-slate-900">{branding.brandName} Owner</h1>
                 <p className="text-[11px] font-semibold text-blue-600">Master Control Panel</p>
               </div>
             </div>
@@ -409,11 +409,9 @@ export default function OwnerPanelPage() {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 bg-white z-30">
         <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-200 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-sm">
-            <Shield className="h-4.5 w-4.5" />
-          </div>
+          <BrandLogo size="sm" />
           <div>
-            <div className="font-black text-base leading-none text-slate-900">BijliPay</div>
+            <div className="font-black text-base leading-none text-slate-900">{branding.brandName}</div>
             <div className="mt-0.5 text-[11px] font-semibold text-blue-600">Owner Master Panel</div>
           </div>
         </div>

@@ -120,6 +120,16 @@ class CheckoutDesignDto {
   customNotice?: string;
 }
 
+class SiteBrandingDto {
+  @IsOptional()
+  @IsString()
+  brandName?: string;
+
+  @IsOptional()
+  @IsString()
+  logoUrl?: string | null;
+}
+
 @ApiTags('Owner Control Panel')
 @ApiBearerAuth()
 @UseGuards(AdminGuard)
@@ -185,6 +195,16 @@ export class AdminController {
   @Post('checkout-design')
   saveCheckoutDesign(@Body() dto: CheckoutDesignDto) {
     return this.admin.saveCheckoutDesign(dto);
+  }
+
+  @Get('branding')
+  getBranding() {
+    return this.admin.getSiteBranding();
+  }
+
+  @Post('branding')
+  saveBranding(@Body() dto: SiteBrandingDto) {
+    return this.admin.saveSiteBranding(dto);
   }
 
   @Post('devices/:id/toggle')

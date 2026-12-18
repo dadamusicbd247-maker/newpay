@@ -420,6 +420,35 @@ export class AdminService {
     return merged;
   }
 
+  async getSiteBranding() {
+    const defaults = { brandName: 'BijliPay', logoUrl: '/bijlipay-logo.svg' };
+    const row = await this.prisma.systemOption.findUnique({ where: { key: 'site_branding' } });
+    if (!row?.value) return defaults;
+    try {
+      const parsed = JSON.parse(row.value);
+      return {
+        brandName: parsed.brandName || defaults.brandName,
+        logoUrl: parsed.logoUrl || defaults.logoUrl,
+      };
+    } catch {
+      return defaults;
+    }
+  }
+
+  async saveSiteBranding(dto: { brandName?: string; logoUrl?: string | null }) {
+    const current = await this.getSiteBranding();
+    const merged = {
+      brandName: dto.brandName !== undefined && dto.brandName.trim() ? dto.brandName.trim() : current.brandName,
+      logoUrl: dto.logoUrl !== undefined ? (dto.logoUrl?.trim() || '/bijlipay-logo.svg') : current.logoUrl,
+    };
+    await this.prisma.systemOption.upsert({
+      where: { key: 'site_branding' },
+      update: { value: JSON.stringify(merged) },
+      create: { key: 'site_branding', value: JSON.stringify(merged) },
+    });
+    return merged;
+  }
+
   async listWebhooks() {
     return this.prisma.webhookDelivery.findMany({
       include: { session: { select: { transactionId: true, brand: { select: { name: true } } } } },

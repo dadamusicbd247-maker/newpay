@@ -352,7 +352,6 @@ export function generateStandaloneDocsHtml(opts: DocsGeneratorOptions): string {
       <div class="card">
         <div><strong>API Base URL:</strong> <code>${escapeHtml(api)}</code></div>
         <div style="margin-top:6px;"><strong>Checkout URL Format:</strong> <code>${escapeHtml(checkout)}/{session_id}</code></div>
-        <div style="margin-top:6px;"><strong>Interactive Swagger Docs:</strong> <code>${escapeHtml(api)}/api/docs</code></div>
       </div>
       <div class="flow">
         <div class="step"><b>1. Create Payment</b>Server calls <code>POST /api/payment/create</code> and receives <code>payment_url</code>.</div>

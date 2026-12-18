@@ -2,12 +2,14 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Zap } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { getToken } from '@/lib/api';
 import ApiDocsPanel from '@/components/ApiDocsPanel';
+import { BrandLogo, useSiteBranding } from '@/components/BrandLogo';
 
 export default function ProtectedDocsPage() {
   const router = useRouter();
+  const branding = useSiteBranding();
   const [role, setRole] = useState<'admin' | 'merchant' | null>(null);
 
   useEffect(() => {
@@ -32,11 +34,9 @@ export default function ProtectedDocsPage() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5">
-          <div className="flex items-center gap-2 font-black text-base text-slate-900">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white">
-              <Zap className="h-4 w-4 fill-current" />
-            </span>
-            BijliPay <span className="text-xs font-bold text-blue-600">API Docs</span>
+          <div className="flex items-center gap-2.5 font-black text-base text-slate-900">
+            <BrandLogo size="sm" />
+            {branding.brandName} <span className="text-xs font-bold text-blue-600">API Docs</span>
           </div>
           <Link
             href={role === 'admin' ? '/owner' : '/dashboard'}

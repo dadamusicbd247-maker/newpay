@@ -30,11 +30,13 @@ import {
 } from 'lucide-react';
 import { apiFetch, clearToken, getToken } from '@/lib/api';
 import ApiDocsPanel from '@/components/ApiDocsPanel';
+import { BrandLogo, useSiteBranding } from '@/components/BrandLogo';
 
 type Tab = 'overview' | 'brands' | 'wallets' | 'devices' | 'transactions' | 'docs' | 'security';
 
 export default function ClientDashboardPage() {
   const router = useRouter();
+  const branding = useSiteBranding();
   const [tab, setTab] = useState<Tab>('overview');
   const [mobileMenu, setMobileMenu] = useState(false);
 
@@ -149,11 +151,9 @@ export default function ClientDashboardPage() {
           <button onClick={() => setMobileMenu(true)} className="rounded-xl border border-slate-200 p-2 text-slate-700">
             <Menu className="h-5 w-5" />
           </button>
-          <div className="flex items-center gap-1.5 font-black text-base">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 text-white">
-              <Zap className="h-4 w-4 fill-current" />
-            </span>
-            BijliPay
+          <div className="flex items-center gap-2 font-black text-base">
+            <BrandLogo size="sm" />
+            {branding.brandName}
           </div>
         </div>
         <button
@@ -197,11 +197,9 @@ export default function ClientDashboardPage() {
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-slate-200 bg-white z-30">
         <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-slate-200 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white shadow-sm">
-            <Zap className="h-4.5 w-4.5 fill-current" />
-          </div>
+          <BrandLogo size="sm" />
           <div className="min-w-0">
-            <div className="font-black text-base leading-none text-slate-900">BijliPay</div>
+            <div className="font-black text-base leading-none text-slate-900">{branding.brandName}</div>
             <div className="mt-0.5 truncate text-[11px] font-semibold text-blue-600">Client Portal</div>
           </div>
         </div>

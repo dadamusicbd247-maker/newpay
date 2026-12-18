@@ -8,9 +8,9 @@ import {
   Copy,
   CreditCard,
   ShieldCheck,
-  Zap,
 } from 'lucide-react';
 import { GatewayIcon } from './GatewayIcon';
+import { useSiteBranding } from './BrandLogo';
 
 export interface CheckoutDesignConfig {
   headerTitle: string;
@@ -157,6 +157,8 @@ export default function CheckoutCard({
   const [copied, setCopied] = useState(false);
   const [previewToast, setPreviewToast] = useState('');
   const [remainingSec, setRemainingSec] = useState<number>(900);
+  const siteBranding = useSiteBranding();
+  const effectiveLogo = design.logoUrl || siteBranding.logoUrl || '/bijlipay-logo.svg';
 
   const selected = wallets.find((w) => w.id === selectedId) || wallets[0] || null;
   const copyText = getCopy(design.language);
@@ -224,16 +226,10 @@ export default function CheckoutCard({
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              {design.logoUrl ? (
-                <div className="h-11 w-11 shrink-0 rounded-2xl bg-white p-1.5 shadow-sm flex items-center justify-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={design.logoUrl} alt="Logo" className="h-full w-full object-contain" />
-                </div>
-              ) : (
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-xs border border-white/25">
-                  <Zap className="h-5 w-5 fill-current" />
-                </div>
-              )}
+              <div className="h-11 w-11 shrink-0 rounded-2xl bg-white p-1 shadow-sm flex items-center justify-center overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={effectiveLogo} alt="Logo" className="h-full w-full object-contain" />
+              </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-white/80 truncate">
                   {design.headerTitle}
@@ -278,21 +274,10 @@ export default function CheckoutCard({
           )}
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              {design.logoUrl ? (
-                <div className="h-11 w-11 shrink-0 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs flex items-center justify-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={design.logoUrl} alt="Logo" className="h-full w-full object-contain" />
-                </div>
-              ) : (
-                <div
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white shadow-xs"
-                  style={{
-                    background: `linear-gradient(135deg, ${design.headerBgStart}, ${design.headerBgEnd})`,
-                  }}
-                >
-                  <Zap className="h-5 w-5 fill-current" />
-                </div>
-              )}
+              <div className="h-11 w-11 shrink-0 rounded-2xl border border-slate-200 bg-white p-1 shadow-2xs flex items-center justify-center overflow-hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={effectiveLogo} alt="Logo" className="h-full w-full object-contain" />
+              </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-wider truncate" style={{ color: design.primaryColor }}>
                   {design.headerTitle}
