@@ -113,6 +113,8 @@ export class PaymentsService {
       cancel_url: string;
       webhook_url?: string;
       return_type?: string;
+      method?: string;
+      payment_method?: string;
       metadata?: Record<string, unknown>;
     },
     bypassSecurity = false,
@@ -130,6 +132,16 @@ export class PaymentsService {
         : Number(((amount * brand.feeValue) / 100).toFixed(2));
     const totalAmount = Number((amount + feeAmount).toFixed(2));
 
+    const baseMeta = dto.metadata && typeof dto.metadata === 'object' ? { ...dto.metadata } : {};
+    const requestedMethod = String(
+      dto.method || dto.payment_method || (baseMeta as any).method || (baseMeta as any).payment_method || '',
+    )
+      .trim()
+      .toLowerCase();
+    if (requestedMethod) {
+      (baseMeta as any).method = requestedMethod;
+    }
+
     const session = await this.prisma.paymentSession.create({
       data: {
         transactionId: this.generateTrxId(),
@@ -145,7 +157,7 @@ export class PaymentsService {
         cancelUrl: dto.cancel_url,
         webhookUrl: dto.webhook_url || null,
         returnType: dto.return_type || 'GET',
-        metadata: (dto.metadata || {}) as any,
+        metadata: baseMeta as any,
         status: 'INITIATED',
         expiresAt: new Date(Date.now() + 30 * 60 * 1000),
       },
@@ -236,36 +248,73 @@ export class PaymentsService {
       throw new ForbiddenException('Merchant account is currently suspended.');
     }
 
-    const [gateways, designRow] = await Promise.all([
+    const [gateways, designRowV2, designRowLegacy] = await Promise.all([
       this.prisma.paymentGateway.findMany({
         where: { isActive: true },
         orderBy: { sortOrder: 'asc' },
       }),
+      this.prisma.systemOption.findUnique({ where: { key: 'checkout_design_v2' } }),
       this.prisma.systemOption.findUnique({ where: { key: 'checkout_design' } }),
     ]);
     const activeGatewayCodes = new Set(gateways.map((g) => g.code));
 
     const defaultDesign = {
-      headerTitle: 'BijliPay Secure Checkout',
+      headerTitle: 'PAY SERVICE',
       logoUrl: null as string | null,
-      headerBgStart: '#0284C7',
-      headerBgEnd: '#1D4ED8',
-      primaryColor: '#2563EB',
-      cardStyle: 'clean',
-      language: 'bn-en',
-      showTimer: true,
-      showOrderMeta: true,
+      headerBgStart: '#1B4B8A',
+      headerBgEnd: '#006B3E',
+      primaryColor: '#006B3E',
+      cardStyle: 'cashier',
+      language: 'bn',
+      showTimer: false,
+      showOrderMeta: false,
       footerText: 'Secured by BijliPay Automated Verification',
       customNotice: '',
     };
     let checkoutDesign = defaultDesign;
-    if (designRow?.value) {
+    if (designRowV2?.value) {
       try {
-        checkoutDesign = { ...defaultDesign, ...JSON.parse(designRow.value) };
+        checkoutDesign = { ...defaultDesign, ...JSON.parse(designRowV2.value) };
+      } catch {
+        checkoutDesign = defaultDesign;
+      }
+    } else if (designRowLegacy?.value) {
+      try {
+        const legacy = JSON.parse(designRowLegacy.value);
+        checkoutDesign = {
+          ...defaultDesign,
+          ...(legacy?.logoUrl ? { logoUrl: legacy.logoUrl } : {}),
+        };
       } catch {
         checkoutDesign = defaultDesign;
       }
     }
+
+    const allActiveWallets = session.brand.walletSettings
+      .filter((w) => activeGatewayCodes.has(w.gatewayCode))
+      .map((w) => {
+        const gw = gateways.find((g) => g.code === w.gatewayCode);
+        return {
+          id: w.id,
+          gatewayCode: w.gatewayCode,
+          gatewayName: gw?.name || w.gatewayCode.toUpperCase(),
+          accentColor: gw?.accentColor || '#2563EB',
+          logoUrl: gw?.logoUrl || null,
+          category: w.category,
+          accountType: w.accountType,
+          accountValue: w.accountValue,
+          instructions: w.instructions,
+        };
+      });
+
+    // Detect method requested by the integrating website (e.g. bKash / Nagad / Rocket / Upay)
+    const metaObj = (session.metadata && typeof session.metadata === 'object' ? session.metadata : {}) as Record<string, any>;
+    const preferredMethod = String(metaObj.method || metaObj.payment_method || '').trim().toLowerCase() || null;
+    const matchedWallets = preferredMethod
+      ? allActiveWallets.filter((w) => w.gatewayCode.toLowerCase() === preferredMethod)
+      : [];
+    const lockedMethod = Boolean(preferredMethod && matchedWallets.length > 0);
+    const exposedWallets = lockedMethod ? matchedWallets : allActiveWallets;
 
     return {
       id: session.id,
@@ -280,28 +329,15 @@ export class PaymentsService {
       successUrl: session.successUrl,
       cancelUrl: session.cancelUrl,
       expiresAt: session.expiresAt,
+      preferredMethod,
+      lockedMethod,
       checkoutDesign,
       brand: {
         name: session.brand.name,
         logoUrl: session.brand.logoUrl,
         domain: session.brand.domain,
       },
-      wallets: session.brand.walletSettings
-        .filter((w) => activeGatewayCodes.has(w.gatewayCode))
-        .map((w) => {
-          const gw = gateways.find((g) => g.code === w.gatewayCode);
-          return {
-            id: w.id,
-            gatewayCode: w.gatewayCode,
-            gatewayName: gw?.name || w.gatewayCode.toUpperCase(),
-            accentColor: gw?.accentColor || '#2563EB',
-            logoUrl: gw?.logoUrl || null,
-            category: w.category,
-            accountType: w.accountType,
-            accountValue: w.accountValue,
-            instructions: w.instructions,
-          };
-        }),
+      wallets: exposedWallets,
       transaction: session.transaction
         ? {
             gatewayCode: session.transaction.gatewayCode,

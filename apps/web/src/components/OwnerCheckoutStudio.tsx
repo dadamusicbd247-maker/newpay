@@ -54,10 +54,24 @@ const THEME_PRESETS: {
   headerBgStart: string;
   headerBgEnd: string;
   primaryColor: string;
-  cardStyle: 'clean' | 'gradient' | 'minimal';
+  cardStyle: 'cashier' | 'clean' | 'gradient' | 'minimal';
 }[] = [
   {
-    name: 'BijliPay Blue',
+    name: 'BDT Cashier (Default)',
+    headerBgStart: '#1B4B8A',
+    headerBgEnd: '#006B3E',
+    primaryColor: '#006B3E',
+    cardStyle: 'cashier',
+  },
+  {
+    name: 'BijliPay Cashier Blue',
+    headerBgStart: '#0F172A',
+    headerBgEnd: '#0284C7',
+    primaryColor: '#0284C7',
+    cardStyle: 'cashier',
+  },
+  {
+    name: 'Clean Light',
     headerBgStart: '#0284C7',
     headerBgEnd: '#1D4ED8',
     primaryColor: '#2563EB',
@@ -71,25 +85,11 @@ const THEME_PRESETS: {
     cardStyle: 'gradient',
   },
   {
-    name: 'Emerald Trust',
-    headerBgStart: '#059669',
-    headerBgEnd: '#047857',
-    primaryColor: '#059669',
-    cardStyle: 'gradient',
-  },
-  {
     name: 'Minimal Bank',
     headerBgStart: '#0F172A',
     headerBgEnd: '#334155',
     primaryColor: '#0F172A',
     cardStyle: 'minimal',
-  },
-  {
-    name: 'Royal Violet',
-    headerBgStart: '#6366F1',
-    headerBgEnd: '#4338CA',
-    primaryColor: '#4F46E5',
-    cardStyle: 'clean',
   },
 ];
 
@@ -398,8 +398,10 @@ export function OwnerCheckoutCustomizer({
   });
   const [saving, setSaving] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<'mobile' | 'desktop'>('mobile');
-  const [previewBrand, setPreviewBrand] = useState('Demo Merchant Store');
-  const [previewAmount, setPreviewAmount] = useState(1000);
+  const [previewBrand, setPreviewBrand] = useState('AkSpin');
+  const [previewAmount, setPreviewAmount] = useState(500);
+  const [previewMethodCode, setPreviewMethodCode] = useState<string>('bkash');
+  const [previewAccountType, setPreviewAccountType] = useState<'personal' | 'agent' | 'merchant'>('agent');
   const currentBranding = useSiteBranding();
   const [siteBrandName, setSiteBrandName] = useState(currentBranding.brandName);
   const [siteLogoUrl, setSiteLogoUrl] = useState(currentBranding.logoUrl);
@@ -448,24 +450,27 @@ export function OwnerCheckoutCustomizer({
   }, [initialDesign]);
 
   const activeGateways = gateways.filter((g) => g.isActive);
-  const previewWallets: CheckoutWalletItem[] = (activeGateways.length > 0 ? activeGateways : gateways).map(
-    (g, idx) => ({
-      id: g.id,
-      gatewayCode: g.code,
-      gatewayName: g.name,
-      accentColor: g.accentColor || '#2563EB',
-      logoUrl: g.logoUrl || null,
-      category: g.category,
-      accountType: g.category === 'bank' ? 'bank' : idx % 2 === 0 ? 'personal' : 'agent',
-      accountValue:
-        g.category === 'bank'
-          ? 'AC: 2050123456789'
-          : g.category === 'crypto'
-            ? 'PayID: 782910442'
-            : `0171100000${(idx + 1) % 10}`,
-      instructions: null,
-    }),
-  );
+  const previewSource = activeGateways.length > 0 ? activeGateways : gateways;
+  const previewWalletsAll: CheckoutWalletItem[] = previewSource.map((g, idx) => ({
+    id: g.id,
+    gatewayCode: g.code,
+    gatewayName: g.name,
+    accentColor: g.accentColor || '#2563EB',
+    logoUrl: g.logoUrl || null,
+    category: g.category,
+    accountType: g.category === 'bank' ? 'bank' : previewAccountType,
+    accountValue:
+      g.category === 'bank'
+        ? 'AC: 2050123456789'
+        : g.category === 'crypto'
+          ? 'PayID: 782910442'
+          : `0177459456${(idx + 4) % 10}`,
+    instructions: null,
+  }));
+  const selectedPreviewWallet =
+    previewWalletsAll.find((w) => w.gatewayCode.toLowerCase() === previewMethodCode.toLowerCase()) ||
+    previewWalletsAll[0];
+  const previewWallets = selectedPreviewWallet ? [selectedPreviewWallet] : previewWalletsAll;
 
   async function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -615,21 +620,22 @@ export function OwnerCheckoutCustomizer({
                 onChange={(e) => setDesign({ ...design, cardStyle: e.target.value as any })}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               >
+                <option value="cashier">BDT Cashier (GoldPay Style)</option>
                 <option value="clean">Clean Top Accent (Light)</option>
                 <option value="gradient">Full Gradient Banner</option>
                 <option value="minimal">Minimal Bank White</option>
               </select>
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-bold text-slate-700">Instruction Language</label>
+              <label className="mb-1.5 block text-xs font-bold text-slate-700">Default Language</label>
               <select
                 value={design.language}
                 onChange={(e) => setDesign({ ...design, language: e.target.value as any })}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
               >
-                <option value="bn-en">বাংলা + English (Recommended)</option>
-                <option value="bn">শুধু বাংলা (Bangla Only)</option>
-                <option value="en">English Only</option>
+                <option value="bn">বাংলা Default (with EN | বাং Toggle)</option>
+                <option value="en">English Default (with EN | বাং Toggle)</option>
+                <option value="bn-en">বাংলা + English Combined</option>
               </select>
             </div>
           </div>
@@ -637,7 +643,9 @@ export function OwnerCheckoutCustomizer({
           {/* Color Pickers */}
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="mb-1 block text-[11px] font-bold text-slate-600">Header Start Color</label>
+              <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                {design.cardStyle === 'cashier' ? 'Top Logo Bar Color' : 'Header Start Color'}
+              </label>
               <div className="flex items-center gap-1.5">
                 <input
                   type="color"
@@ -653,7 +661,9 @@ export function OwnerCheckoutCustomizer({
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-[11px] font-bold text-slate-600">Header End Color</label>
+              <label className="mb-1 block text-[11px] font-bold text-slate-600">
+                {design.cardStyle === 'cashier' ? 'Amount / Green Bar Color' : 'Header End Color'}
+              </label>
               <div className="flex items-center gap-1.5">
                 <input
                   type="color"
@@ -817,34 +827,66 @@ export function OwnerCheckoutCustomizer({
             </div>
           </div>
 
-          <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
             <input
               value={previewBrand}
               onChange={(e) => setPreviewBrand(e.target.value)}
               placeholder="Sample Brand Name"
-              className="flex-1 min-w-[140px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800"
+              className="flex-1 min-w-[120px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800"
             />
             <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5">
-              <span className="font-bold text-slate-500">৳</span>
+              <span className="font-bold text-slate-500">BDT</span>
               <input
                 type="number"
                 value={previewAmount}
                 onChange={(e) => setPreviewAmount(Number(e.target.value) || 0)}
-                className="w-20 bg-transparent text-xs font-bold text-slate-800 focus:outline-none"
+                className="w-16 bg-transparent text-xs font-bold text-slate-800 focus:outline-none"
               />
             </div>
+            <select
+              value={previewAccountType}
+              onChange={(e) => setPreviewAccountType(e.target.value as any)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700"
+            >
+              <option value="agent">Agent (Cash Out)</option>
+              <option value="personal">Personal (Send Money)</option>
+              <option value="merchant">Merchant (Payment)</option>
+            </select>
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-100 via-sky-50/50 to-blue-50/70 p-3 sm:p-5 flex justify-center">
-            <div className={`w-full transition-all duration-200 ${previewDevice === 'mobile' ? 'max-w-[390px]' : 'max-w-lg'}`}>
+          {/* Clickable Method Preview Tabs (Simulates clicking bKash / Nagad / Rocket / Upay on client site) */}
+          <div className="mb-4 flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold text-slate-500 mr-1">Preview Method:</span>
+            {previewWalletsAll.slice(0, 6).map((w) => {
+              const active = selectedPreviewWallet?.gatewayCode === w.gatewayCode;
+              return (
+                <button
+                  key={w.id}
+                  type="button"
+                  onClick={() => setPreviewMethodCode(w.gatewayCode)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-bold transition ${
+                    active ? 'border-slate-900 bg-slate-900 text-white shadow-2xs' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: w.accentColor }} />
+                  {w.gatewayName}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="rounded-2xl border border-slate-200/80 bg-[#F4F5F7] p-3 sm:p-5 flex justify-center">
+            <div className={`w-full transition-all duration-200 ${previewDevice === 'mobile' ? 'max-w-[390px]' : 'max-w-[460px]'}`}>
               <CheckoutCard
                 design={design}
-                brandName={previewBrand || 'Demo Store'}
+                brandName={previewBrand || 'AkSpin'}
                 transactionId="BP2026DEMO8842"
                 customerName="Rahim Ahmed"
                 totalAmount={previewAmount}
+                currency="BDT"
                 status="INITIATED"
                 wallets={previewWallets}
+                lockedMethod={true}
                 previewMode={true}
               />
             </div>

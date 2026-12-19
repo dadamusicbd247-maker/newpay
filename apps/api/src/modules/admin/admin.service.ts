@@ -435,30 +435,42 @@ export class AdminService {
 
   private defaultCheckoutDesign() {
     return {
-      headerTitle: 'BijliPay Secure Checkout',
+      headerTitle: 'PAY SERVICE',
       logoUrl: null as string | null,
-      headerBgStart: '#0284C7',
-      headerBgEnd: '#1D4ED8',
-      primaryColor: '#2563EB',
-      cardStyle: 'clean' as 'clean' | 'gradient' | 'minimal',
-      language: 'bn-en' as 'bn-en' | 'en' | 'bn',
-      showTimer: true,
-      showOrderMeta: true,
+      headerBgStart: '#1B4B8A',
+      headerBgEnd: '#006B3E',
+      primaryColor: '#006B3E',
+      cardStyle: 'cashier' as 'cashier' | 'clean' | 'gradient' | 'minimal',
+      language: 'bn' as 'bn' | 'en' | 'bn-en',
+      showTimer: false,
+      showOrderMeta: false,
       footerText: 'Secured by BijliPay Automated Verification',
       customNotice: '',
     };
   }
 
   async getCheckoutDesign() {
-    const row = await this.prisma.systemOption.findUnique({ where: { key: 'checkout_design' } });
+    const [rowV2, rowLegacy] = await Promise.all([
+      this.prisma.systemOption.findUnique({ where: { key: 'checkout_design_v2' } }),
+      this.prisma.systemOption.findUnique({ where: { key: 'checkout_design' } }),
+    ]);
     const defaults = this.defaultCheckoutDesign();
-    if (!row?.value) return defaults;
-    try {
-      const parsed = JSON.parse(row.value);
-      return { ...defaults, ...parsed };
-    } catch {
-      return defaults;
+    if (rowV2?.value) {
+      try {
+        return { ...defaults, ...JSON.parse(rowV2.value) };
+      } catch {
+        return defaults;
+      }
     }
+    if (rowLegacy?.value) {
+      try {
+        const legacy = JSON.parse(rowLegacy.value);
+        return { ...defaults, ...(legacy?.logoUrl ? { logoUrl: legacy.logoUrl } : {}) };
+      } catch {
+        return defaults;
+      }
+    }
+    return defaults;
   }
 
   async saveCheckoutDesign(dto: Record<string, any>) {
@@ -470,7 +482,7 @@ export class AdminService {
       ...(dto.headerBgStart !== undefined ? { headerBgStart: String(dto.headerBgStart).trim() || current.headerBgStart } : {}),
       ...(dto.headerBgEnd !== undefined ? { headerBgEnd: String(dto.headerBgEnd).trim() || current.headerBgEnd } : {}),
       ...(dto.primaryColor !== undefined ? { primaryColor: String(dto.primaryColor).trim() || current.primaryColor } : {}),
-      ...(dto.cardStyle !== undefined && ['clean', 'gradient', 'minimal'].includes(dto.cardStyle) ? { cardStyle: dto.cardStyle } : {}),
+      ...(dto.cardStyle !== undefined && ['cashier', 'clean', 'gradient', 'minimal'].includes(dto.cardStyle) ? { cardStyle: dto.cardStyle } : {}),
       ...(dto.language !== undefined && ['bn-en', 'en', 'bn'].includes(dto.language) ? { language: dto.language } : {}),
       ...(dto.showTimer !== undefined ? { showTimer: Boolean(dto.showTimer) } : {}),
       ...(dto.showOrderMeta !== undefined ? { showOrderMeta: Boolean(dto.showOrderMeta) } : {}),
@@ -479,9 +491,9 @@ export class AdminService {
     };
 
     await this.prisma.systemOption.upsert({
-      where: { key: 'checkout_design' },
+      where: { key: 'checkout_design_v2' },
       update: { value: JSON.stringify(merged) },
-      create: { key: 'checkout_design', value: JSON.stringify(merged) },
+      create: { key: 'checkout_design_v2', value: JSON.stringify(merged) },
     });
     return merged;
   }

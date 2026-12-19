@@ -96,8 +96,8 @@ class CheckoutDesignDto {
   primaryColor?: string;
 
   @IsOptional()
-  @IsIn(['clean', 'gradient', 'minimal'])
-  cardStyle?: 'clean' | 'gradient' | 'minimal';
+  @IsIn(['cashier', 'clean', 'gradient', 'minimal'])
+  cardStyle?: 'cashier' | 'clean' | 'gradient' | 'minimal';
 
   @IsOptional()
   @IsIn(['bn-en', 'en', 'bn'])

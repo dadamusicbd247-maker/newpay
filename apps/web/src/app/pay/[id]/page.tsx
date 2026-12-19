@@ -61,18 +61,20 @@ export default function CheckoutPage() {
   const design = { ...DEFAULT_CHECKOUT_DESIGN, ...(session.checkoutDesign || {}) };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 via-sky-50/50 to-blue-50/70 p-3 sm:p-5">
-      <div className="w-full max-w-lg">
+    <div className="flex min-h-screen items-center justify-center bg-[#F4F5F7] p-2.5 sm:p-5">
+      <div className="w-full max-w-[460px]">
         <CheckoutCard
           design={design}
           brandName={session.brand.name}
           transactionId={session.transactionId}
           customerName={session.customerName}
           totalAmount={session.totalAmount}
+          currency={session.currency || 'BDT'}
           status={session.status}
           expiresAt={session.expiresAt}
           successUrl={session.successUrl}
           wallets={session.wallets || []}
+          lockedMethod={Boolean(session.lockedMethod)}
           submitting={submitting}
           error={error}
           result={result}
