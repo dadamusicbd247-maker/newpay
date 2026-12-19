@@ -4,6 +4,7 @@ import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { clientCredOptionKey, encryptClientPassword } from '../../common/cred-vault';
+import { isUserChainActive } from '../../common/layer-utils';
 
 @Injectable()
 export class AuthService {
@@ -74,8 +75,8 @@ export class AuthService {
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    if (user.status !== 'ACTIVE') {
-      throw new UnauthorizedException('Account is suspended or inactive');
+    if (user.status !== 'ACTIVE' || !(await isUserChainActive(this.prisma, user.id))) {
+      throw new UnauthorizedException('Account or parent account is suspended or inactive');
     }
 
     await this.prisma.activityLog.create({
@@ -90,6 +91,8 @@ export class AuthService {
         email: user.email,
         firstName: user.firstName,
         lastName: user.lastName,
+        layer: user.layer,
+        agentCode: user.agentCode,
         balance: Number(user.balance),
         role: 'merchant',
       },
@@ -147,6 +150,9 @@ export class AuthService {
         referralBalance: true,
         kycVerified: true,
         status: true,
+        layer: true,
+        agentCode: true,
+        rootOwnerId: true,
         createdAt: true,
       },
     });

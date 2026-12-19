@@ -386,6 +386,8 @@ export function generateStandaloneDocsHtml(opts: DocsGeneratorOptions): string {
           <tr><td><code>webhook_url</code></td><td>string</td><td>Recommended</td><td>Your backend endpoint to receive instant server-to-server payment notifications.</td></tr>
           <tr><td><code>cus_name</code></td><td>string</td><td>Optional</td><td>Customer full name shown on checkout receipt.</td></tr>
           <tr><td><code>cus_email</code></td><td>string</td><td>Optional</td><td>Customer email address.</td></tr>
+          <tr><td><code>method</code></td><td>string</td><td>Optional</td><td>Lock checkout to a single method (<code>bkash</code>, <code>nagad</code>, <code>rocket</code>, <code>upay</code>).</td></tr>
+          <tr><td><code>agent_code</code></td><td>string</td><td>Optional</td><td>Route deposit to a specific Admin / Super Agent / Master Agent layer under your website (uses that agent&apos;s own numbers &amp; Android SMS phone from your same VPS IP).</td></tr>
           <tr><td><code>metadata</code></td><td>object</td><td>Optional</td><td>Custom JSON object (e.g. <code>{"order_id":"ORD-1001"}</code>) returned in <code>/verify</code>.</td></tr>
         </tbody>
       </table>

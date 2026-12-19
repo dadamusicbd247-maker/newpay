@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
@@ -27,20 +27,41 @@ export class BrandsService {
   ) {}
 
   async listForUser(userId: string) {
-    return this.prisma.brand.findMany({
-      where: { userId },
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, layer: true, rootOwnerId: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const brandOwnerId = user.layer === 'OWNER' ? user.id : user.rootOwnerId || user.id;
+    const brands = await this.prisma.brand.findMany({
+      where: { userId: brandOwnerId },
       include: {
-        walletSettings: { orderBy: { createdAt: 'desc' } },
+        walletSettings: {
+          where: { userId },
+          orderBy: { createdAt: 'desc' },
+        },
         _count: { select: { transactions: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    // Sub-layers (Admin / Super Agent / Master Agent) NEVER see VPS IP Whitelist or API/Secret Keys
+    if (user.layer !== 'OWNER') {
+      return brands.map(({ apiKey: _ak, secretKey: _sk, allowedIps: _ips, ip: _ip, ...safe }) => safe);
+    }
+    return brands;
   }
 
   async create(
     userId: string,
     dto: { name: string; domain: string; feeValue?: number; feeType?: string; currency?: string; logoUrl?: string; initialIp?: string },
   ) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { layer: true } });
+    if (!user || user.layer !== 'OWNER') {
+      throw new ForbiddenException('Only Website Main Owner can create Brands');
+    }
+
     const apiKey = 'bp_live_' + crypto.randomBytes(18).toString('hex');
     const secretKey = 'bp_sec_' + crypto.randomBytes(24).toString('hex');
     const allowedIps: string[] = [];
@@ -145,12 +166,20 @@ export class BrandsService {
     brandId: string,
     dto: { gatewayCode: string; category: string; accountType: string; accountValue: string; instructions?: string; isActive?: boolean },
   ) {
-    const brand = await this.prisma.brand.findFirst({ where: { id: brandId, userId } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, layer: true, rootOwnerId: true },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const brandOwnerId = user.layer === 'OWNER' ? user.id : user.rootOwnerId || user.id;
+    const brand = await this.prisma.brand.findFirst({ where: { id: brandId, userId: brandOwnerId } });
     if (!brand) throw new NotFoundException('Brand not found');
 
     return this.prisma.userWalletSetting.upsert({
       where: {
-        brandId_gatewayCode_accountType: {
+        userId_brandId_gatewayCode_accountType: {
+          userId,
           brandId,
           gatewayCode: dto.gatewayCode,
           accountType: dto.accountType || 'personal',

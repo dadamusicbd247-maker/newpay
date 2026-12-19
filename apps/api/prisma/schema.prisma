@@ -13,6 +13,13 @@ enum AccountStatus {
   SUSPENDED
 }
 
+enum MerchantLayer {
+  OWNER
+  ADMIN
+  SUPER_AGENT
+  MASTER_AGENT
+}
+
 enum PaymentSessionStatus {
   INITIATED
   PENDING
@@ -97,6 +104,12 @@ model User {
   kycVerified      Boolean       @default(false)
   avatar           String?
   status           AccountStatus @default(ACTIVE)
+  layer            MerchantLayer @default(OWNER)
+  agentCode        String?
+  parentId         String?
+  parent           User?         @relation("MerchantHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children         User[]        @relation("MerchantHierarchy")
+  rootOwnerId      String?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
 
@@ -114,6 +127,10 @@ model User {
   kycSubmissions  KycSubmission[]
   notifications   Notification[]
   activityLogs    ActivityLog[]
+
+  @@unique([rootOwnerId, agentCode])
+  @@index([parentId])
+  @@index([rootOwnerId])
 }
 
 model Plan {
@@ -223,7 +240,7 @@ model UserWalletSetting {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  @@unique([brandId, gatewayCode, accountType])
+  @@unique([userId, brandId, gatewayCode, accountType])
   @@index([userId, brandId])
 }
 

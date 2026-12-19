@@ -5,6 +5,7 @@ import * as crypto from 'crypto';
 import { parseMfsSms } from '@sorolpay/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RedisService } from '../../redis/redis.service';
+import { isUserChainActive } from '../../common/layer-utils';
 
 const DEVICE_ONLINE_TTL_SEC = 180;
 
@@ -79,12 +80,12 @@ export class DevicesService {
       return { status: '0', code: 'DEVICE_DELETED', message: 'Invalid or deleted device credentials' };
     }
 
-    if (device.status !== 'ACTIVE' || device.user.status !== 'ACTIVE') {
+    if (device.status !== 'ACTIVE' || device.user.status !== 'ACTIVE' || !(await isUserChainActive(this.prisma, device.userId))) {
       await this.setDeviceOffline(device.id);
       return {
         status: '0',
         code: 'ADMIN_DISABLED',
-        message: 'Device is turned OFF by Admin. Contact Owner or re-connect when enabled.',
+        message: 'Device or parent account is turned OFF. Contact Owner or re-connect when enabled.',
       };
     }
 
@@ -160,9 +161,9 @@ export class DevicesService {
       return { status: '0', code: 'DEVICE_DELETED', message: 'Device was deleted by admin' };
     }
 
-    if (device.status !== 'ACTIVE' || device.user.status !== 'ACTIVE') {
+    if (device.status !== 'ACTIVE' || device.user.status !== 'ACTIVE' || !(await isUserChainActive(this.prisma, device.userId))) {
       await this.setDeviceOffline(device.id);
-      return { status: '0', code: 'ADMIN_DISABLED', message: 'Device turned OFF by admin' };
+      return { status: '0', code: 'ADMIN_DISABLED', message: 'Device or parent account turned OFF' };
     }
 
     if (isConnected) {

@@ -5,6 +5,7 @@ import { Queue } from 'bullmq';
 import * as crypto from 'crypto';
 import { isIncomingCreditSms, isOfficialMfsSender } from '@sorolpay/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { isUserChainActive } from '../../common/layer-utils';
 import { BrandsService, ResolvedBrandAuth } from '../brands/brands.service';
 
 @Injectable()
@@ -115,6 +116,7 @@ export class PaymentsService {
       return_type?: string;
       method?: string;
       payment_method?: string;
+      agent_code?: string;
       metadata?: Record<string, unknown>;
     },
     bypassSecurity = false,
@@ -142,10 +144,37 @@ export class PaymentsService {
       (baseMeta as any).method = requestedMethod;
     }
 
+    // Optional Layer Routing: route payment to a specific Admin / Super Agent / Master Agent via agent_code
+    const rawAgentCode = String(dto.agent_code || (baseMeta as any).agent_code || '').trim();
+    let targetUserId = brand.userId;
+    let resolvedAgentCode: string | null = null;
+    let resolvedAgentLayer: string = 'OWNER';
+
+    if (rawAgentCode) {
+      const targetAgent = await this.prisma.user.findFirst({
+        where: {
+          agentCode: { equals: rawAgentCode, mode: 'insensitive' },
+          OR: [{ rootOwnerId: brand.userId }, { id: brand.userId }],
+        },
+        select: { id: true, status: true, layer: true, agentCode: true },
+      });
+      if (!targetAgent) {
+        throw new BadRequestException({ status: 0, message: `Unknown agent_code: ${rawAgentCode}` });
+      }
+      if (targetAgent.status !== 'ACTIVE' || !(await isUserChainActive(this.prisma, targetAgent.id))) {
+        throw new ForbiddenException({ status: 0, message: `Agent "${rawAgentCode}" is currently suspended.` });
+      }
+      targetUserId = targetAgent.id;
+      resolvedAgentCode = targetAgent.agentCode;
+      resolvedAgentLayer = targetAgent.layer;
+      (baseMeta as any).agent_code = targetAgent.agentCode;
+      (baseMeta as any).agent_layer = targetAgent.layer;
+    }
+
     const session = await this.prisma.paymentSession.create({
       data: {
         transactionId: this.generateTrxId(),
-        userId: brand.userId,
+        userId: targetUserId,
         brandId: brand.id,
         customerName: dto.cus_name || 'Customer',
         customerEmail: dto.cus_email || 'customer@example.com',
@@ -169,13 +198,21 @@ export class PaymentsService {
       message: 'Payment Link',
       session_id: session.id,
       transaction_id: session.transactionId,
+      agent_code: resolvedAgentCode,
+      agent_layer: resolvedAgentLayer,
       payment_url: `${checkoutBase}/${session.id}`,
     };
   }
 
-  /** Authenticated Client Quick Test Payment from Dashboard */
+  /** Authenticated Client / Sub-Agent Quick Test Payment from Dashboard */
   async createMerchantTestPayment(userId: string, brandId: string, amount: number, originUrl: string) {
-    const brand = await this.prisma.brand.findFirst({ where: { id: brandId, userId } });
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, layer: true, rootOwnerId: true, agentCode: true },
+    });
+    if (!user) throw new NotFoundException('Account not found');
+    const brandOwnerId = user.layer === 'OWNER' ? user.id : user.rootOwnerId || user.id;
+    const brand = await this.prisma.brand.findFirst({ where: { id: brandId, userId: brandOwnerId } });
     if (!brand) throw new NotFoundException('Brand not found');
     const cleanOrigin = (originUrl || this.config.get<string>('WEB_URL', 'https://bijliplay.online')).replace(/\/+$/, '');
     return this.createPayment(
@@ -186,6 +223,7 @@ export class PaymentsService {
         cus_name: 'Test Customer',
         cus_email: 'test@bijliplay.online',
         amount,
+        agent_code: user.layer !== 'OWNER' ? user.agentCode || undefined : undefined,
         success_url: `${cleanOrigin}/dashboard?paid=1`,
         cancel_url: `${cleanOrigin}/dashboard?cancel=1`,
       },
@@ -201,8 +239,8 @@ export class PaymentsService {
     }
 
     const session = await this.prisma.paymentSession.findFirst({
-      where: { transactionId, userId: brand.userId },
-      include: { transaction: true },
+      where: { transactionId, brandId: brand.id },
+      include: { transaction: true, user: { select: { agentCode: true, layer: true } } },
     });
 
     if (!session) {
@@ -222,6 +260,8 @@ export class PaymentsService {
       amount: Number(session.amount),
       fee_amount: Number(session.feeAmount),
       transaction_id: session.transactionId,
+      agent_code: session.user?.agentCode ?? null,
+      agent_layer: session.user?.layer ?? 'OWNER',
       metadata: session.metadata,
       payment_method: session.transaction?.gatewayCode ?? null,
       external_trx_id: session.transaction?.externalTrxId ?? null,
@@ -234,19 +274,29 @@ export class PaymentsService {
     const session = await this.prisma.paymentSession.findUnique({
       where: { id: sessionId },
       include: {
-        user: { select: { status: true } },
-        brand: {
-          include: {
-            walletSettings: { where: { isActive: true } },
-          },
-        },
+        user: { select: { id: true, status: true, layer: true, agentCode: true } },
+        brand: true,
         transaction: true,
       },
     });
     if (!session) throw new NotFoundException('Payment session not found');
-    if (session.user.status !== 'ACTIVE' || session.brand.status !== 'ACTIVE') {
-      throw new ForbiddenException('Merchant account is currently suspended.');
+    if (
+      session.user.status !== 'ACTIVE' ||
+      session.brand.status !== 'ACTIVE' ||
+      !(await isUserChainActive(this.prisma, session.userId))
+    ) {
+      throw new ForbiddenException('Merchant or agent account is currently suspended.');
     }
+
+    // Load ONLY the target user's (Owner or specific Admin/Super/Master Agent's) active payment numbers!
+    const targetWalletSettings = await this.prisma.userWalletSetting.findMany({
+      where: {
+        userId: session.userId,
+        brandId: session.brandId,
+        isActive: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
 
     const [gateways, designRowV2, designRowLegacy] = await Promise.all([
       this.prisma.paymentGateway.findMany({
@@ -290,7 +340,7 @@ export class PaymentsService {
       }
     }
 
-    const allActiveWallets = session.brand.walletSettings
+    const allActiveWallets = targetWalletSettings
       .filter((w) => activeGatewayCodes.has(w.gatewayCode))
       .map((w) => {
         const gw = gateways.find((g) => g.code === w.gatewayCode);
@@ -513,12 +563,16 @@ export class PaymentsService {
       throw new BadRequestException(matched.reason);
     }
 
+    const metaForWebhook = (session.metadata && typeof session.metadata === 'object' ? session.metadata : {}) as Record<string, any>;
     const payload = {
       paymentMethod: dto.gatewayCode,
       transactionId: session.transactionId,
       externalTrxId: cleanTrx,
       paymentAmount: Number(session.amount),
       paymentFee: Number(session.feeAmount),
+      agent_code: metaForWebhook.agent_code || null,
+      agent_layer: metaForWebhook.agent_layer || 'OWNER',
+      metadata: metaForWebhook,
       status: 'completed',
     };
     await this.enqueueWebhook(session.id, session.webhookUrl, 'payment.completed', payload, session.brand.secretKey);

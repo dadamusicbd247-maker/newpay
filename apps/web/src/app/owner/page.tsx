@@ -880,8 +880,9 @@ export default function OwnerPanelPage() {
                       </div>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-4 gap-2 text-center text-[11px]">
+                    <div className="mt-3 grid grid-cols-5 gap-2 text-center text-[11px]">
                       <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.brands}</div><div className="text-slate-500">Brands</div></div>
+                      <div className="rounded-xl bg-indigo-50/70 p-2 border border-indigo-100"><div className="font-black text-indigo-700">{u.subAccountsCount ?? 0}</div><div className="text-indigo-600">Layers</div></div>
                       <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.walletSettings}</div><div className="text-slate-500">Numbers</div></div>
                       <div className="rounded-xl bg-slate-50 p-2 border border-slate-100">
                         <div className="font-black text-slate-900">{u._count.devices}</div>
@@ -1492,6 +1493,54 @@ export default function OwnerPanelPage() {
                     );
                   })}
                 </div>
+
+                {/* Downline Chain Layers (Admin -> Super Agent -> Master Agent) */}
+                {(inspected.subAccounts || []).length > 0 && (
+                  <div className="space-y-2.5">
+                    <h4 className="flex items-center gap-2 text-xs font-bold uppercase text-indigo-700">
+                      <Users className="h-4 w-4" /> Downline Chain Layers ({inspected.subAccounts.length})
+                    </h4>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      {inspected.subAccounts.map((sa: any) => (
+                        <div key={sa.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-bold text-slate-900">{sa.firstName}</span>
+                                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                                  {sa.layer.replace('_', ' ')}
+                                </span>
+                                <span className="font-mono text-[10px] font-bold text-blue-700">@{sa.agentCode}</span>
+                              </div>
+                              <div className="text-[11px] font-mono text-slate-500 truncate">{sa.email}</div>
+                              {sa.parent && (
+                                <div className="text-[10px] text-slate-400">
+                                  Parent: {sa.parent.agentCode || sa.parent.email} ({sa.parent.layer})
+                                </div>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => toggleClientStatus(sa)}
+                              className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold ${
+                                sa.status === 'ACTIVE'
+                                  ? 'bg-red-50 border border-red-200 text-red-700 hover:bg-red-100'
+                                  : 'bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                              }`}
+                            >
+                              {sa.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
+                            </button>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                            <span className="font-bold text-emerald-700">৳{(sa.completedVolume || 0).toLocaleString()}</span>
+                            <span>· {sa._count?.walletSettings ?? 0} Numbers</span>
+                            <span>· {sa.onlineDevices > 0 ? <b className="text-emerald-600">● {sa.onlineDevices} Online</b> : `${sa._count?.devices ?? 0} Devices`}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="rounded-2xl bg-slate-50 p-4 border border-slate-200 space-y-2 text-xs">
