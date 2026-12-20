@@ -53,6 +53,51 @@ export class PaymentsController {
 
   @ApiHeader({ name: 'API-KEY', required: true })
   @ApiHeader({ name: 'X-SECRET-KEY', required: true })
+  @Post('api/agent-key/create')
+  createAgentKey(
+    @Headers('api-key') headerKey: string,
+    @Headers('x-secret-key') headerSecret: string,
+    @Query('api_key') queryKey: string,
+    @Body() body: any,
+    @Req() req: Request,
+  ) {
+    const apiKey = body?.api_key || queryKey || headerKey || '';
+    const secretKey = headerSecret || body?.secret_key || '';
+    return this.payments.createOrGetAgentKey(apiKey, secretKey, extractCallerIp(req), body);
+  }
+
+  @ApiHeader({ name: 'API-KEY', required: true })
+  @ApiHeader({ name: 'X-SECRET-KEY', required: true })
+  @Post('api/agent-key/toggle')
+  toggleAgentKey(
+    @Headers('api-key') headerKey: string,
+    @Headers('x-secret-key') headerSecret: string,
+    @Query('api_key') queryKey: string,
+    @Body() body: any,
+    @Req() req: Request,
+  ) {
+    const apiKey = body?.api_key || queryKey || headerKey || '';
+    const secretKey = headerSecret || body?.secret_key || '';
+    return this.payments.toggleAgentKey(apiKey, secretKey, extractCallerIp(req), body);
+  }
+
+  @ApiHeader({ name: 'API-KEY', required: true })
+  @ApiHeader({ name: 'X-SECRET-KEY', required: true })
+  @Post('api/agent-key/list')
+  listAgentKeys(
+    @Headers('api-key') headerKey: string,
+    @Headers('x-secret-key') headerSecret: string,
+    @Query('api_key') queryKey: string,
+    @Body() body: any,
+    @Req() req: Request,
+  ) {
+    const apiKey = body?.api_key || queryKey || headerKey || '';
+    const secretKey = headerSecret || body?.secret_key || '';
+    return this.payments.listAgentKeys(apiKey, secretKey, extractCallerIp(req));
+  }
+
+  @ApiHeader({ name: 'API-KEY', required: true })
+  @ApiHeader({ name: 'X-SECRET-KEY', required: true })
   @Post('api/payment/create')
   createPayment(
     @Headers('api-key') headerKey: string,

@@ -28,7 +28,7 @@ object ApiClient {
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "BijliPay-SMS-Android/2.1")
+                setRequestProperty("User-Agent", "BijliPay-SMS-Android/2.2")
             }
 
             OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
@@ -54,31 +54,34 @@ object ApiClient {
         }
     }
 
-    fun connectWithCredentials(ctx: Context, email: String, deviceKey: String): ApiResponse {
+    fun connectWithAppKey(ctx: Context, appKey: String): ApiResponse {
+        val cleanKey = appKey.trim()
         val payload = JSONObject().apply {
-            put("user_email", email.trim())
-            put("device_key", deviceKey.trim())
+            put("app_key", cleanKey)
+            put("device_key", cleanKey)
             put("device_ip", PrefsStore.getDeviceId(ctx))
         }
         return postJson("/api/device-connect", payload)
     }
 
     fun connectSaved(ctx: Context): ApiResponse {
-        return connectWithCredentials(ctx, PrefsStore.getEmail(ctx), PrefsStore.getDeviceKey(ctx))
+        return connectWithAppKey(ctx, PrefsStore.getDeviceKey(ctx))
     }
 
     fun disconnectSaved(ctx: Context): ApiResponse {
+        val key = PrefsStore.getDeviceKey(ctx)
         val payload = JSONObject().apply {
-            put("user_email", PrefsStore.getEmail(ctx))
-            put("device_key", PrefsStore.getDeviceKey(ctx))
+            put("app_key", key)
+            put("device_key", key)
         }
         return postJson("/api/device-disconnect", payload)
     }
 
     fun heartbeat(ctx: Context, isConnected: Boolean): ApiResponse {
+        val key = PrefsStore.getDeviceKey(ctx)
         val payload = JSONObject().apply {
-            put("user_email", PrefsStore.getEmail(ctx))
-            put("device_key", PrefsStore.getDeviceKey(ctx))
+            put("app_key", key)
+            put("device_key", key)
             put("device_ip", PrefsStore.getDeviceId(ctx))
             put("is_connected", isConnected)
         }
@@ -86,9 +89,10 @@ object ApiClient {
     }
 
     fun sendSmsWithRetry(ctx: Context, address: String, message: String): ApiResponse {
+        val key = PrefsStore.getDeviceKey(ctx)
         val payload = JSONObject().apply {
-            put("user_email", PrefsStore.getEmail(ctx))
-            put("device_key", PrefsStore.getDeviceKey(ctx))
+            put("app_key", key)
+            put("device_key", key)
             put("device_ip", PrefsStore.getDeviceId(ctx))
             put("address", address)
             put("message", message)

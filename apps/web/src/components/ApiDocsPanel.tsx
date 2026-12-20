@@ -197,7 +197,9 @@ export default function ApiDocsPanel({ brands = [], mode = 'public' }: ApiDocsPa
               <tr><td className="px-3 py-2 font-mono font-bold">webhook_url</td><td className="px-3 py-2">string</td><td className="px-3 py-2 text-blue-600 font-semibold">Recommended</td><td className="px-3 py-2">Backend URL for instant signed webhook POST</td></tr>
               <tr><td className="px-3 py-2 font-mono font-bold">cus_name / cus_email</td><td className="px-3 py-2">string</td><td className="px-3 py-2 text-slate-500">Optional</td><td className="px-3 py-2">Customer display info on checkout</td></tr>
               <tr><td className="px-3 py-2 font-mono font-bold">method</td><td className="px-3 py-2">string</td><td className="px-3 py-2 text-slate-500">Optional</td><td className="px-3 py-2">Lock checkout to one method (<code>bkash</code>, <code>nagad</code>, <code>rocket</code>, <code>upay</code>)</td></tr>
-              <tr><td className="px-3 py-2 font-mono font-bold">agent_code</td><td className="px-3 py-2">string</td><td className="px-3 py-2 text-blue-600 font-semibold">Multi-Layer</td><td className="px-3 py-2">Route deposit to a specific Admin / Super Agent / Master Agent (uses that agent&apos;s own numbers &amp; SMS phone from the same VPS IP)</td></tr>
+              <tr><td className="px-3 py-2 font-mono font-bold">app_key</td><td className="px-3 py-2">string</td><td className="px-3 py-2 text-blue-600 font-semibold">Downline Agent</td><td className="px-3 py-2">Agent&apos;s unique App Key generated via <code>/api/agent-key/create</code> (matches SMS strictly on that agent&apos;s phone)</td></tr>
+              <tr><td className="px-3 py-2 font-mono font-bold">receiver_number</td><td className="px-3 py-2">string</td><td className="px-3 py-2 text-blue-600 font-semibold">Downline Agent</td><td className="px-3 py-2">Agent&apos;s bKash/Nagad/Rocket/Upay number configured inside their own panel on your site</td></tr>
+              <tr><td className="px-3 py-2 font-mono font-bold">account_type</td><td className="px-3 py-2">string</td><td className="px-3 py-2 text-slate-500">Optional</td><td className="px-3 py-2"><code>personal</code> (default), <code>agent</code>, or <code>merchant</code></td></tr>
               <tr><td className="px-3 py-2 font-mono font-bold">metadata</td><td className="px-3 py-2">object</td><td className="px-3 py-2 text-slate-500">Optional</td><td className="px-3 py-2">Custom JSON (e.g. order_id, user_id) echoed back in /verify</td></tr>
             </tbody>
           </table>
@@ -294,6 +296,35 @@ export default function ApiDocsPanel({ brands = [], mode = 'public' }: ApiDocsPa
             {copiedId === 'webhook-code' ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />} Copy
           </button>
           <pre className="overflow-x-auto pr-16">{snippets.webhook[webhookLang]}</pre>
+        </div>
+      </div>
+
+      {/* Section 5.5: Owner-Only iGaming Downline Agent App-Key API */}
+      <div className="rounded-2xl border border-indigo-200 bg-white p-5 space-y-4">
+        <div>
+          <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-[11px] font-black text-indigo-700">1 DOMAIN · 1 VPS · OWNER-ONLY</span>
+          <h2 className="mt-1.5 text-sm font-black text-slate-900">5B. iGaming Downline App-Key API (Admin / Super / Master Agents)</h2>
+          <p className="text-xs text-slate-600">
+            Let your site&apos;s <b>Owner Panel</b> generate &amp; toggle unique <code>app_key</code> tokens for every downline agent via API (never expose key generation or ON/OFF to Admin/Super/Master roles). Each agent sets their own bKash/Nagad/Rocket number + <code>app_key</code> inside your site panel, and connects <b>only that 1 App Key</b> in <code>bijlipay-sms.apk</code>.
+          </p>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-3 text-xs">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="font-mono font-bold text-indigo-700">POST /api/agent-key/create</div>
+            <p className="mt-1 text-slate-600">Body: <code>{`{ "agent_username": "master_rahim", "layer": "MASTER_AGENT" }`}</code></p>
+            <p className="mt-1 text-slate-500">Returns persistent <code>app_key</code> (<code>bp_app_...</code>). Only Owner role should call this.</p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="font-mono font-bold text-indigo-700">POST /api/agent-key/toggle</div>
+            <p className="mt-1 text-slate-600">Body: <code>{`{ "agent_username": "master_rahim", "active": false }`}</code></p>
+            <p className="mt-1 text-slate-500">Instantly turns OFF/ON both the agent&apos;s Android SMS app and player deposits.</p>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="font-mono font-bold text-indigo-700">POST /api/agent-key/list</div>
+            <p className="mt-1 text-slate-600">Headers: <code>API-KEY</code> + <code>X-SECRET-KEY</code></p>
+            <p className="mt-1 text-slate-500">Lists all agent keys, live phone online status, and completed deposit volume.</p>
+          </div>
         </div>
       </div>
 

@@ -64,7 +64,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- SCREEN 1: SETUP (ONLY 2 FIELDS: EMAIL & DEVICE KEY) -->
+        <!-- SCREEN 1: SETUP (ONLY 1 FIELD: APP KEY) -->
         <LinearLayout
             android:id="@+id/layoutSetup"
             android:layout_width="match_parent"
@@ -93,7 +93,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Enter your Merchant Email and Device Key to activate automatic SMS sync."
+                    android:text="Paste your App Key provided by the Owner to activate automatic SMS sync."
                     android:textColor="#64748B"
                     android:textSize="13sp" />
 
@@ -113,31 +113,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="20dp"
-                    android:text="Merchant Email"
-                    android:textColor="#334155"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <EditText
-                    android:id="@+id/edtEmail"
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:layout_marginTop="6dp"
-                    android:background="@drawable/bg_input_light"
-                    android:hint="client@example.com"
-                    android:inputType="textEmailAddress"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    android:singleLine="true"
-                    android:textColor="#0F172A"
-                    android:textColorHint="#94A3B8"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="Device Key"
+                    android:text="App Key"
                     android:textColor="#334155"
                     android:textSize="12sp"
                     android:textStyle="bold" />
@@ -145,11 +121,11 @@
                 <EditText
                     android:id="@+id/edtDeviceKey"
                     android:layout_width="match_parent"
-                    android:layout_height="50dp"
+                    android:layout_height="52dp"
                     android:layout_marginTop="6dp"
                     android:background="@drawable/bg_input_light"
                     android:fontFamily="monospace"
-                    android:hint="dev_xxxxxxxxxxxx"
+                    android:hint="bp_app_xxxxxxxxxxxx"
                     android:inputType="textNoSuggestions"
                     android:paddingStart="14dp"
                     android:paddingEnd="14dp"
@@ -165,7 +141,7 @@
                     android:layout_marginTop="22dp"
                     android:background="@drawable/bg_btn_primary"
                     android:backgroundTint="@null"
-                    android:text="Connect Device"
+                    android:text="Connect"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFF"
                     android:textSize="15sp"

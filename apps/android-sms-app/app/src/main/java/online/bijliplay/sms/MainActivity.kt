@@ -33,7 +33,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var txtHeaderBadge: TextView
     private lateinit var layoutSetup: LinearLayout
     private lateinit var txtSetupError: TextView
-    private lateinit var edtEmail: EditText
     private lateinit var edtDeviceKey: EditText
     private lateinit var btnConnect: Button
 
@@ -62,7 +61,6 @@ class MainActivity : AppCompatActivity() {
         txtHeaderBadge = findViewById(R.id.txtHeaderBadge)
         layoutSetup = findViewById(R.id.layoutSetup)
         txtSetupError = findViewById(R.id.txtSetupError)
-        edtEmail = findViewById(R.id.edtEmail)
         edtDeviceKey = findViewById(R.id.edtDeviceKey)
         btnConnect = findViewById(R.id.btnConnect)
 
@@ -119,10 +117,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleInitialConnect() {
         if (busy) return
-        val email = edtEmail.text.toString().trim()
         val key = edtDeviceKey.text.toString().trim()
-        if (email.isEmpty() || key.isEmpty()) {
-            showSetupError("Please enter both Merchant Email and Device Key.")
+        if (key.isEmpty()) {
+            showSetupError("Please paste your App Key.")
             return
         }
         if (!hasSmsPermission()) {
@@ -137,13 +134,13 @@ class MainActivity : AppCompatActivity() {
         txtSetupError.visibility = View.GONE
 
         executor.execute {
-            val res = ApiClient.connectWithCredentials(this, email, key)
+            val res = ApiClient.connectWithAppKey(this, key)
             runOnUiThread {
                 busy = false
                 btnConnect.isEnabled = true
-                btnConnect.text = "Connect Device"
+                btnConnect.text = "Connect"
                 if (res.ok) {
-                    PrefsStore.savePairedDevice(this, email, key, res.deviceName)
+                    PrefsStore.savePairedDevice(this, "", key, res.deviceName)
                     SmsSyncService.start(this)
                     Toast.makeText(this, "Connected Successfully!", Toast.LENGTH_SHORT).show()
                     renderUi()
@@ -181,13 +178,13 @@ class MainActivity : AppCompatActivity() {
                 when {
                     res.code == "ADMIN_DISABLED" -> {
                         SmsSyncService.stop(this)
-                        PrefsStore.unlockByAdminOff(this, "Device turned OFF by Admin. Re-enter Email & Device Key when enabled.")
-                        Toast.makeText(this, "Turned OFF by Admin", Toast.LENGTH_LONG).show()
+                        PrefsStore.unlockByAdminOff(this, "App Key turned OFF by Owner. Re-enter App Key when enabled.")
+                        Toast.makeText(this, "Turned OFF by Owner", Toast.LENGTH_LONG).show()
                     }
                     res.code == "DEVICE_DELETED" -> {
                         SmsSyncService.stop(this)
-                        PrefsStore.markDeletedByAdmin(this, "Device deleted by Admin. App is permanently stopped.")
-                        Toast.makeText(this, "Device deleted by Admin", Toast.LENGTH_LONG).show()
+                        PrefsStore.markDeletedByAdmin(this, "App Key deleted by Owner. App is permanently stopped.")
+                        Toast.makeText(this, "Deleted by Owner", Toast.LENGTH_LONG).show()
                     }
                     turningOn && res.ok -> {
                         PrefsStore.setSyncEnabled(this, true)
@@ -215,11 +212,11 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (res.code == "ADMIN_DISABLED") {
                     SmsSyncService.stop(this)
-                    PrefsStore.unlockByAdminOff(this, "Device turned OFF by Admin. Re-enter Email & Device Key when enabled.")
+                    PrefsStore.unlockByAdminOff(this, "App Key turned OFF by Owner. Re-enter App Key when enabled.")
                     renderUi()
                 } else if (res.code == "DEVICE_DELETED") {
                     SmsSyncService.stop(this)
-                    PrefsStore.markDeletedByAdmin(this, "Device deleted by Admin. App is permanently stopped.")
+                    PrefsStore.markDeletedByAdmin(this, "App Key deleted by Owner. App is permanently stopped.")
                     renderUi()
                 }
             }

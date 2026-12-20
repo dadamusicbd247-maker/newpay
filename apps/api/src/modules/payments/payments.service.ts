@@ -5,6 +5,7 @@ import { Queue } from 'bullmq';
 import * as crypto from 'crypto';
 import { isIncomingCreditSms, isOfficialMfsSender } from '@sorolpay/shared';
 import { PrismaService } from '../../prisma/prisma.service';
+import { RedisService } from '../../redis/redis.service';
 import { isUserChainActive } from '../../common/layer-utils';
 import { BrandsService, ResolvedBrandAuth } from '../brands/brands.service';
 
@@ -12,6 +13,7 @@ import { BrandsService, ResolvedBrandAuth } from '../brands/brands.service';
 export class PaymentsService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
     private readonly brands: BrandsService,
     private readonly config: ConfigService,
     @InjectQueue('webhook-queue') private readonly webhookQueue: Queue,
@@ -101,6 +103,215 @@ export class PaymentsService {
     return brand;
   }
 
+  private async isDeviceOnline(deviceId: string, lastSeenAt?: Date | null): Promise<boolean> {
+    const val = await this.redis.getJson<{ online: boolean }>(`device:online:${deviceId}`);
+    if (val !== null) return Boolean(val.online);
+    if (lastSeenAt) {
+      return Date.now() - new Date(lastSeenAt).getTime() <= 180_000;
+    }
+    return false;
+  }
+
+  /**
+   * Owner-Only API (via whitelisted VPS + API-KEY + X-SECRET-KEY):
+   * POST /api/agent-key/create
+   * Automatically creates (or returns existing) App Key for any 6Play iGaming downline agent under this Brand.
+   */
+  async createOrGetAgentKey(
+    apiKey: string,
+    secretKey: string,
+    callerIp: string,
+    dto: { agent_username?: string; layer?: string; name?: string; regenerate?: boolean },
+  ) {
+    const brand = await this.authorizeBrandRequest(apiKey, secretKey, callerIp, false);
+    const cleanUsername = String(dto?.agent_username || '').trim().toLowerCase();
+    if (!cleanUsername || !/^[a-z0-9._-]{2,64}$/i.test(cleanUsername)) {
+      throw new BadRequestException({
+        status: 0,
+        message: 'Valid agent_username is required (2-64 chars: letters, numbers, _, -, .).',
+      });
+    }
+    const cleanLayer = String(dto?.layer || 'AGENT').trim().toUpperCase().slice(0, 32);
+    const displayName = String(dto?.name || `${cleanUsername} (${cleanLayer})`).trim().slice(0, 80);
+
+    const ownerUser = await this.prisma.user.findUnique({
+      where: { id: brand.userId },
+      select: { email: true },
+    });
+    if (!ownerUser) {
+      throw new NotFoundException({ status: 0, message: 'Brand owner not found' });
+    }
+
+    const existing = await this.prisma.device.findFirst({
+      where: {
+        brandId: brand.id,
+        agentUsername: { equals: cleanUsername, mode: 'insensitive' },
+      },
+    });
+
+    if (existing) {
+      if (dto?.regenerate) {
+        const newKey = 'bp_app_' + crypto.randomBytes(14).toString('hex');
+        const updated = await this.prisma.device.update({
+          where: { id: existing.id },
+          data: {
+            deviceKey: newKey,
+            agentLayer: cleanLayer,
+            name: displayName,
+            status: 'ACTIVE',
+          },
+        });
+        await this.redis.setJson(`device:online:${existing.id}`, { online: false }, 600);
+        return {
+          status: 1,
+          created: false,
+          regenerated: true,
+          app_key: updated.deviceKey,
+          agent_username: updated.agentUsername,
+          layer: updated.agentLayer,
+          active: updated.status === 'ACTIVE',
+          is_online: false,
+        };
+      }
+
+      const isOnline = existing.status === 'ACTIVE' && (await this.isDeviceOnline(existing.id, existing.lastSeenAt));
+      return {
+        status: 1,
+        created: false,
+        regenerated: false,
+        app_key: existing.deviceKey,
+        agent_username: existing.agentUsername,
+        layer: existing.agentLayer,
+        active: existing.status === 'ACTIVE',
+        is_online: isOnline,
+      };
+    }
+
+    const appKey = 'bp_app_' + crypto.randomBytes(14).toString('hex');
+    const created = await this.prisma.device.create({
+      data: {
+        userId: brand.userId,
+        brandId: brand.id,
+        name: displayName,
+        agentUsername: cleanUsername,
+        agentLayer: cleanLayer,
+        userEmail: ownerUser.email,
+        deviceKey: appKey,
+        status: 'ACTIVE',
+      },
+    });
+
+    return {
+      status: 1,
+      created: true,
+      regenerated: false,
+      app_key: created.deviceKey,
+      agent_username: created.agentUsername,
+      layer: created.agentLayer,
+      active: true,
+      is_online: false,
+    };
+  }
+
+  /**
+   * Owner-Only API: POST /api/agent-key/toggle
+   * Allows ONLY the site Owner (from whitelisted VPS) to turn an agent's App Key ON or OFF.
+   */
+  async toggleAgentKey(
+    apiKey: string,
+    secretKey: string,
+    callerIp: string,
+    dto: { app_key?: string; agent_username?: string; active?: boolean },
+  ) {
+    const brand = await this.authorizeBrandRequest(apiKey, secretKey, callerIp, false);
+    const cleanKey = String(dto?.app_key || '').trim();
+    const cleanUsername = String(dto?.agent_username || '').trim().toLowerCase();
+
+    if (!cleanKey && !cleanUsername) {
+      throw new BadRequestException({ status: 0, message: 'Provide app_key or agent_username.' });
+    }
+
+    const device = await this.prisma.device.findFirst({
+      where: {
+        userId: brand.userId,
+        ...(cleanKey
+          ? { deviceKey: cleanKey }
+          : { brandId: brand.id, agentUsername: { equals: cleanUsername, mode: 'insensitive' } }),
+      },
+    });
+    if (!device) {
+      throw new NotFoundException({ status: 0, message: 'Agent App Key not found for this brand.' });
+    }
+
+    const nextActive = typeof dto?.active === 'boolean' ? dto.active : device.status !== 'ACTIVE';
+    const nextStatus = nextActive ? 'ACTIVE' : 'SUSPENDED';
+
+    const updated = await this.prisma.device.update({
+      where: { id: device.id },
+      data: { status: nextStatus },
+    });
+
+    if (!nextActive) {
+      await this.redis.setJson(`device:online:${device.id}`, { online: false }, 600);
+    }
+
+    return {
+      status: 1,
+      app_key: updated.deviceKey,
+      agent_username: updated.agentUsername,
+      layer: updated.agentLayer,
+      active: updated.status === 'ACTIVE',
+      message: nextActive ? 'Agent App Key turned ON' : 'Agent App Key turned OFF',
+    };
+  }
+
+  /**
+   * Owner-Only API: POST /api/agent-key/list
+   * Lists all agent App Keys, online status, and completed deposit accounting under this brand.
+   */
+  async listAgentKeys(apiKey: string, secretKey: string, callerIp: string) {
+    const brand = await this.authorizeBrandRequest(apiKey, secretKey, callerIp, false);
+    const devices = await this.prisma.device.findMany({
+      where: { userId: brand.userId, OR: [{ brandId: brand.id }, { brandId: null }] },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const deviceIds = devices.map((d) => d.id);
+    const txAggs = deviceIds.length
+      ? await this.prisma.paymentSession.groupBy({
+          by: ['deviceId'],
+          where: { deviceId: { in: deviceIds }, status: 'COMPLETED' },
+          _sum: { amount: true },
+          _count: true,
+        })
+      : [];
+    const txMap = new Map<string, { count: number; volume: number }>();
+    for (const row of txAggs) {
+      if (row.deviceId) {
+        txMap.set(row.deviceId, { count: row._count, volume: Number(row._sum.amount ?? 0) });
+      }
+    }
+
+    const items = await Promise.all(
+      devices.map(async (d) => {
+        const agg = txMap.get(d.id) || { count: 0, volume: 0 };
+        const isOnline = d.status === 'ACTIVE' && (await this.isDeviceOnline(d.id, d.lastSeenAt));
+        return {
+          app_key: d.deviceKey,
+          agent_username: d.agentUsername || d.name,
+          layer: d.agentLayer || 'OWNER',
+          active: d.status === 'ACTIVE',
+          is_online: isOnline,
+          last_seen_at: d.lastSeenAt,
+          completed_tx: agg.count,
+          completed_volume: agg.volume,
+        };
+      }),
+    );
+
+    return { status: 1, count: items.length, agents: items };
+  }
+
   /** POST /api/payment/create */
   async createPayment(
     apiKey: string,
@@ -116,6 +327,12 @@ export class PaymentsService {
       return_type?: string;
       method?: string;
       payment_method?: string;
+      app_key?: string;
+      device_key?: string;
+      receiver_number?: string;
+      wallet_number?: string;
+      account_type?: string;
+      agent_username?: string;
       agent_code?: string;
       metadata?: Record<string, unknown>;
     },
@@ -144,31 +361,62 @@ export class PaymentsService {
       (baseMeta as any).method = requestedMethod;
     }
 
-    // Optional Layer Routing: route payment to a specific Admin / Super Agent / Master Agent via agent_code
-    const rawAgentCode = String(dto.agent_code || (baseMeta as any).agent_code || '').trim();
+    // Direct 6Play iGaming App-Key Routing (1 domain, 1 VPS, per-agent SMS isolation & agent-panel receiver number)
+    const rawAppKey = String(dto.app_key || dto.device_key || (baseMeta as any).app_key || '').trim();
+    const rawReceiverNumber = String(dto.receiver_number || dto.wallet_number || (baseMeta as any).receiver_number || '').trim();
+    const rawAccountType = String(dto.account_type || (baseMeta as any).account_type || 'personal').trim().toLowerCase();
+
     let targetUserId = brand.userId;
-    let resolvedAgentCode: string | null = null;
+    let targetDeviceId: string | null = null;
+    let resolvedAgentUsername: string | null = String(dto.agent_username || (baseMeta as any).agent_username || '').trim() || null;
     let resolvedAgentLayer: string = 'OWNER';
 
-    if (rawAgentCode) {
-      const targetAgent = await this.prisma.user.findFirst({
+    if (rawAppKey) {
+      const device = await this.prisma.device.findFirst({
         where: {
-          agentCode: { equals: rawAgentCode, mode: 'insensitive' },
-          OR: [{ rootOwnerId: brand.userId }, { id: brand.userId }],
+          deviceKey: rawAppKey,
+          userId: brand.userId,
         },
-        select: { id: true, status: true, layer: true, agentCode: true },
+        select: { id: true, status: true, brandId: true, agentUsername: true, agentLayer: true, name: true },
       });
-      if (!targetAgent) {
-        throw new BadRequestException({ status: 0, message: `Unknown agent_code: ${rawAgentCode}` });
+      if (!device || (device.brandId && device.brandId !== brand.id)) {
+        throw new BadRequestException({ status: 0, message: 'Invalid app_key for this brand.' });
       }
-      if (targetAgent.status !== 'ACTIVE' || !(await isUserChainActive(this.prisma, targetAgent.id))) {
-        throw new ForbiddenException({ status: 0, message: `Agent "${rawAgentCode}" is currently suspended.` });
+      if (device.status !== 'ACTIVE') {
+        throw new ForbiddenException({ status: 0, message: 'This agent App Key is currently turned OFF by Owner.' });
       }
-      targetUserId = targetAgent.id;
-      resolvedAgentCode = targetAgent.agentCode;
-      resolvedAgentLayer = targetAgent.layer;
-      (baseMeta as any).agent_code = targetAgent.agentCode;
-      (baseMeta as any).agent_layer = targetAgent.layer;
+      targetDeviceId = device.id;
+      resolvedAgentUsername = device.agentUsername || resolvedAgentUsername || device.name;
+      resolvedAgentLayer = device.agentLayer || 'AGENT';
+      (baseMeta as any).agent_username = resolvedAgentUsername;
+      (baseMeta as any).agent_layer = resolvedAgentLayer;
+      if (rawReceiverNumber) {
+        (baseMeta as any).receiver_number = rawReceiverNumber;
+        (baseMeta as any).account_type = rawAccountType;
+      }
+    } else {
+      // Legacy optional agent_code fallback
+      const rawAgentCode = String(dto.agent_code || (baseMeta as any).agent_code || '').trim();
+      if (rawAgentCode) {
+        const targetAgent = await this.prisma.user.findFirst({
+          where: {
+            agentCode: { equals: rawAgentCode, mode: 'insensitive' },
+            OR: [{ rootOwnerId: brand.userId }, { id: brand.userId }],
+          },
+          select: { id: true, status: true, layer: true, agentCode: true },
+        });
+        if (!targetAgent) {
+          throw new BadRequestException({ status: 0, message: `Unknown agent_code: ${rawAgentCode}` });
+        }
+        if (targetAgent.status !== 'ACTIVE' || !(await isUserChainActive(this.prisma, targetAgent.id))) {
+          throw new ForbiddenException({ status: 0, message: `Agent "${rawAgentCode}" is currently suspended.` });
+        }
+        targetUserId = targetAgent.id;
+        resolvedAgentUsername = targetAgent.agentCode;
+        resolvedAgentLayer = targetAgent.layer;
+        (baseMeta as any).agent_code = targetAgent.agentCode;
+        (baseMeta as any).agent_layer = targetAgent.layer;
+      }
     }
 
     const session = await this.prisma.paymentSession.create({
@@ -176,6 +424,11 @@ export class PaymentsService {
         transactionId: this.generateTrxId(),
         userId: targetUserId,
         brandId: brand.id,
+        deviceId: targetDeviceId,
+        agentUsername: resolvedAgentUsername,
+        agentLayer: resolvedAgentLayer,
+        receiverNumber: rawReceiverNumber || null,
+        receiverAccountType: rawReceiverNumber ? rawAccountType : null,
         customerName: dto.cus_name || 'Customer',
         customerEmail: dto.cus_email || 'customer@example.com',
         amount,
@@ -198,8 +451,9 @@ export class PaymentsService {
       message: 'Payment Link',
       session_id: session.id,
       transaction_id: session.transactionId,
-      agent_code: resolvedAgentCode,
+      agent_username: resolvedAgentUsername,
       agent_layer: resolvedAgentLayer,
+      receiver_number: session.receiverNumber,
       payment_url: `${checkoutBase}/${session.id}`,
     };
   }
@@ -260,8 +514,9 @@ export class PaymentsService {
       amount: Number(session.amount),
       fee_amount: Number(session.feeAmount),
       transaction_id: session.transactionId,
-      agent_code: session.user?.agentCode ?? null,
-      agent_layer: session.user?.layer ?? 'OWNER',
+      agent_username: session.agentUsername ?? session.user?.agentCode ?? null,
+      agent_layer: session.agentLayer ?? session.user?.layer ?? 'OWNER',
+      receiver_number: session.receiverNumber ?? null,
       metadata: session.metadata,
       payment_method: session.transaction?.gatewayCode ?? null,
       external_trx_id: session.transaction?.externalTrxId ?? null,
@@ -276,6 +531,7 @@ export class PaymentsService {
       include: {
         user: { select: { id: true, status: true, layer: true, agentCode: true } },
         brand: true,
+        device: { select: { id: true, status: true, agentUsername: true, agentLayer: true } },
         transaction: true,
       },
     });
@@ -285,20 +541,23 @@ export class PaymentsService {
       session.brand.status !== 'ACTIVE' ||
       !(await isUserChainActive(this.prisma, session.userId))
     ) {
-      throw new ForbiddenException('Merchant or agent account is currently suspended.');
+      throw new ForbiddenException('Merchant account is currently suspended.');
+    }
+    if (session.deviceId && (!session.device || session.device.status !== 'ACTIVE')) {
+      throw new ForbiddenException('This agent App Key has been turned OFF by the Owner.');
     }
 
-    // Load ONLY the target user's (Owner or specific Admin/Super/Master Agent's) active payment numbers!
-    const targetWalletSettings = await this.prisma.userWalletSetting.findMany({
-      where: {
-        userId: session.userId,
-        brandId: session.brandId,
-        isActive: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    const [gateways, designRowV2, designRowLegacy] = await Promise.all([
+    const [targetWalletSettings, gateways, designRowV2, designRowLegacy] = await Promise.all([
+      session.receiverNumber
+        ? Promise.resolve([])
+        : this.prisma.userWalletSetting.findMany({
+            where: {
+              userId: session.userId,
+              brandId: session.brandId,
+              isActive: true,
+            },
+            orderBy: { createdAt: 'desc' },
+          }),
       this.prisma.paymentGateway.findMany({
         where: { isActive: true },
         orderBy: { sortOrder: 'asc' },
@@ -340,31 +599,65 @@ export class PaymentsService {
       }
     }
 
-    const allActiveWallets = targetWalletSettings
-      .filter((w) => activeGatewayCodes.has(w.gatewayCode))
-      .map((w) => {
-        const gw = gateways.find((g) => g.code === w.gatewayCode);
-        return {
-          id: w.id,
-          gatewayCode: w.gatewayCode,
-          gatewayName: gw?.name || w.gatewayCode.toUpperCase(),
-          accentColor: gw?.accentColor || '#2563EB',
-          logoUrl: gw?.logoUrl || null,
-          category: w.category,
-          accountType: w.accountType,
-          accountValue: w.accountValue,
-          instructions: w.instructions,
-        };
-      });
-
     // Detect method requested by the integrating website (e.g. bKash / Nagad / Rocket / Upay)
     const metaObj = (session.metadata && typeof session.metadata === 'object' ? session.metadata : {}) as Record<string, any>;
     const preferredMethod = String(metaObj.method || metaObj.payment_method || '').trim().toLowerCase() || null;
-    const matchedWallets = preferredMethod
-      ? allActiveWallets.filter((w) => w.gatewayCode.toLowerCase() === preferredMethod)
-      : [];
-    const lockedMethod = Boolean(preferredMethod && matchedWallets.length > 0);
-    const exposedWallets = lockedMethod ? matchedWallets : allActiveWallets;
+
+    let exposedWallets: Array<{
+      id: string;
+      gatewayCode: string;
+      gatewayName: string;
+      accentColor: string;
+      logoUrl: string | null;
+      category: string;
+      accountType: string;
+      accountValue: string;
+      instructions: string | null;
+    }> = [];
+    let lockedMethod = false;
+
+    if (session.receiverNumber) {
+      // Dynamic Agent-Panel Number Mode (6Play Admin/Super/Master sets number directly in 6Play panel!)
+      const gwCode = preferredMethod || 'bkash';
+      const gw = gateways.find((g) => g.code.toLowerCase() === gwCode);
+      exposedWallets = [
+        {
+          id: `dynamic-${session.id}`,
+          gatewayCode: gw?.code || gwCode,
+          gatewayName: gw?.name || gwCode.toUpperCase(),
+          accentColor: gw?.accentColor || '#E2136E',
+          logoUrl: gw?.logoUrl || null,
+          category: gw?.category || 'mobile',
+          accountType: session.receiverAccountType || 'personal',
+          accountValue: session.receiverNumber,
+          instructions: null,
+        },
+      ];
+      lockedMethod = true;
+    } else {
+      const allActiveWallets = targetWalletSettings
+        .filter((w) => activeGatewayCodes.has(w.gatewayCode))
+        .map((w) => {
+          const gw = gateways.find((g) => g.code === w.gatewayCode);
+          return {
+            id: w.id,
+            gatewayCode: w.gatewayCode,
+            gatewayName: gw?.name || w.gatewayCode.toUpperCase(),
+            accentColor: gw?.accentColor || '#2563EB',
+            logoUrl: gw?.logoUrl || null,
+            category: w.category,
+            accountType: w.accountType,
+            accountValue: w.accountValue,
+            instructions: w.instructions,
+          };
+        });
+
+      const matchedWallets = preferredMethod
+        ? allActiveWallets.filter((w) => w.gatewayCode.toLowerCase() === preferredMethod)
+        : [];
+      lockedMethod = Boolean(preferredMethod && matchedWallets.length > 0);
+      exposedWallets = lockedMethod ? matchedWallets : allActiveWallets;
+    }
 
     return {
       id: session.id,
@@ -413,11 +706,18 @@ export class PaymentsService {
 
     const session = await this.prisma.paymentSession.findUnique({
       where: { id: sessionId },
-      include: { brand: true, user: { select: { status: true } } },
+      include: {
+        brand: true,
+        user: { select: { status: true } },
+        device: { select: { id: true, status: true } },
+      },
     });
     if (!session) throw new NotFoundException('Payment session not found');
     if (session.user.status !== 'ACTIVE' || session.brand.status !== 'ACTIVE') {
       throw new ForbiddenException('Merchant account is currently suspended.');
+    }
+    if (session.deviceId && (!session.device || session.device.status !== 'ACTIVE')) {
+      throw new ForbiddenException('This agent App Key has been turned OFF by the Owner.');
     }
     if (session.status === 'COMPLETED') {
       throw new BadRequestException('This payment has already been completed');
@@ -482,21 +782,40 @@ export class PaymentsService {
     const totalExpected = Number(session.totalAmount);
     const expectedMethod = dto.gatewayCode.trim().toLowerCase();
     const matched = await this.prisma.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<
-        Array<{ id: string; address: string; rawMessage: string; parsedAmount: any; detectedMethod: string | null }>
-      >`
-        SELECT id, address, "rawMessage", "parsedAmount", "detectedMethod"
-        FROM "SmsLog"
-        WHERE "userId" = ${session.userId}
-          AND status = 'UNMATCHED'
-          AND UPPER(COALESCE("parsedTrxId", '')) = ${cleanTrx}
-          AND LOWER(COALESCE("detectedMethod", '')) = ${expectedMethod}
-          AND "parsedAmount" IS NOT NULL
-          AND "createdAt" >= NOW() - INTERVAL '12 hours'
-        ORDER BY "createdAt" DESC
-        LIMIT 1
-        FOR UPDATE SKIP LOCKED
-      `;
+      // STRICT DEVICE ISOLATION: if session is routed to a specific agent App Key (deviceId),
+      // match ONLY SMS received on THAT exact agent's Android phone!
+      const rows = session.deviceId
+        ? await tx.$queryRaw<
+            Array<{ id: string; address: string; rawMessage: string; parsedAmount: any; detectedMethod: string | null }>
+          >`
+            SELECT id, address, "rawMessage", "parsedAmount", "detectedMethod"
+            FROM "SmsLog"
+            WHERE "userId" = ${session.userId}
+              AND "deviceId" = ${session.deviceId}
+              AND status = 'UNMATCHED'
+              AND UPPER(COALESCE("parsedTrxId", '')) = ${cleanTrx}
+              AND LOWER(COALESCE("detectedMethod", '')) = ${expectedMethod}
+              AND "parsedAmount" IS NOT NULL
+              AND "createdAt" >= NOW() - INTERVAL '12 hours'
+            ORDER BY "createdAt" DESC
+            LIMIT 1
+            FOR UPDATE SKIP LOCKED
+          `
+        : await tx.$queryRaw<
+            Array<{ id: string; address: string; rawMessage: string; parsedAmount: any; detectedMethod: string | null }>
+          >`
+            SELECT id, address, "rawMessage", "parsedAmount", "detectedMethod"
+            FROM "SmsLog"
+            WHERE "userId" = ${session.userId}
+              AND status = 'UNMATCHED'
+              AND UPPER(COALESCE("parsedTrxId", '')) = ${cleanTrx}
+              AND LOWER(COALESCE("detectedMethod", '')) = ${expectedMethod}
+              AND "parsedAmount" IS NOT NULL
+              AND "createdAt" >= NOW() - INTERVAL '12 hours'
+            ORDER BY "createdAt" DESC
+            LIMIT 1
+            FOR UPDATE SKIP LOCKED
+          `;
 
       const sms = rows[0];
       if (!sms) {
@@ -570,8 +889,9 @@ export class PaymentsService {
       externalTrxId: cleanTrx,
       paymentAmount: Number(session.amount),
       paymentFee: Number(session.feeAmount),
-      agent_code: metaForWebhook.agent_code || null,
-      agent_layer: metaForWebhook.agent_layer || 'OWNER',
+      agent_username: session.agentUsername || metaForWebhook.agent_username || null,
+      agent_layer: session.agentLayer || metaForWebhook.agent_layer || 'OWNER',
+      receiver_number: session.receiverNumber || null,
       metadata: metaForWebhook,
       status: 'completed',
     };
@@ -633,6 +953,9 @@ export class PaymentsService {
           select: {
             customerName: true,
             customerEmail: true,
+            agentUsername: true,
+            agentLayer: true,
+            receiverNumber: true,
             webhookDeliveries: { orderBy: { createdAt: 'desc' }, take: 3 },
           },
         },

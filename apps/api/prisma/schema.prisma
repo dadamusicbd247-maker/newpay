@@ -216,6 +216,7 @@ model Brand {
   updatedAt  DateTime      @updatedAt
 
   walletSettings  UserWalletSetting[]
+  devices         Device[]
   paymentSessions PaymentSession[]
   transactions    Transaction[]
   bankProofs      BankProof[]
@@ -245,25 +246,36 @@ model UserWalletSetting {
 }
 
 model Device {
-  id         String        @id @default(cuid())
-  userId     String
-  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name       String
-  userEmail  String
-  deviceKey  String        @unique
-  deviceIp   String?
-  lastSeenAt DateTime?
-  status     AccountStatus @default(ACTIVE)
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
+  id            String        @id @default(cuid())
+  userId        String
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brandId       String?
+  brand         Brand?        @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  name          String
+  agentUsername String?
+  agentLayer    String?
+  userEmail     String
+  deviceKey     String        @unique
+  deviceIp      String?
+  lastSeenAt    DateTime?
+  status        AccountStatus @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
+  smsLogs         SmsLog[]
+  paymentSessions PaymentSession[]
+
+  @@unique([brandId, agentUsername])
   @@index([userId])
+  @@index([brandId])
 }
 
 model SmsLog {
   id             String    @id @default(cuid())
   userId         String
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId       String?
+  device         Device?   @relation(fields: [deviceId], references: [id], onDelete: SetNull)
   address        String
   rawMessage     String
   detectedMethod String?
@@ -276,31 +288,38 @@ model SmsLog {
   updatedAt      DateTime  @updatedAt
 
   @@index([userId, status, parsedTrxId])
+  @@index([deviceId, status, parsedTrxId])
   @@index([userId, createdAt])
 }
 
 model PaymentSession {
-  id            String               @id @default(cuid())
-  transactionId String               @unique
-  userId        String
-  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  brandId       String
-  brand         Brand                @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  customerName  String
-  customerEmail String
-  amount        Decimal              @db.Decimal(15, 2)
-  feeAmount     Decimal              @default(0) @db.Decimal(15, 2)
-  totalAmount   Decimal              @db.Decimal(15, 2)
-  currency      String               @default("BDT")
-  successUrl    String
-  cancelUrl     String
-  webhookUrl    String?
-  returnType    String               @default("GET")
-  metadata      Json                 @default("{}")
-  status        PaymentSessionStatus @default(INITIATED)
-  expiresAt     DateTime
-  createdAt     DateTime             @default(now())
-  updatedAt     DateTime             @updatedAt
+  id                  String               @id @default(cuid())
+  transactionId       String               @unique
+  userId              String
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brandId             String
+  brand               Brand                @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  deviceId            String?
+  device              Device?              @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+  agentUsername       String?
+  agentLayer          String?
+  receiverNumber      String?
+  receiverAccountType String?
+  customerName        String
+  customerEmail       String
+  amount              Decimal              @db.Decimal(15, 2)
+  feeAmount           Decimal              @default(0) @db.Decimal(15, 2)
+  totalAmount         Decimal              @db.Decimal(15, 2)
+  currency            String               @default("BDT")
+  successUrl          String
+  cancelUrl           String
+  webhookUrl          String?
+  returnType          String               @default("GET")
+  metadata            Json                 @default("{}")
+  status              PaymentSessionStatus @default(INITIATED)
+  expiresAt           DateTime
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
   transaction       Transaction?
   bankProofs        BankProof[]
@@ -308,6 +327,8 @@ model PaymentSession {
 
   @@index([userId, status])
   @@index([brandId, createdAt])
+  @@index([deviceId])
+  @@index([brandId, agentUsername])
 }
 
 model Transaction {

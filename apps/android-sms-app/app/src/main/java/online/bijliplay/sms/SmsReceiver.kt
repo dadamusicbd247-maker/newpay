@@ -105,11 +105,11 @@ class SmsReceiver : BroadcastReceiver() {
                         PrefsStore.markSmsSynced(appCtx, dedupeKey)
                         PrefsStore.incrementSyncedCount(appCtx)
                     } else if (res.code == "ADMIN_DISABLED") {
-                        PrefsStore.unlockByAdminOff(appCtx, "Turned OFF by Admin. Re-enter Email & Device Key when enabled.")
+                        PrefsStore.unlockByAdminOff(appCtx, "App Key turned OFF by Owner. Re-enter App Key when enabled.")
                         SmsSyncService.stop(appCtx)
                         break
                     } else if (res.code == "DEVICE_DELETED") {
-                        PrefsStore.markDeletedByAdmin(appCtx, "Device was deleted by Admin. App is disabled.")
+                        PrefsStore.markDeletedByAdmin(appCtx, "App Key deleted by Owner. App is disabled.")
                         SmsSyncService.stop(appCtx)
                         break
                     }

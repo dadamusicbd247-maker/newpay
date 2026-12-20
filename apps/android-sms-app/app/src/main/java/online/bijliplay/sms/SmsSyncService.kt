@@ -78,11 +78,11 @@ class SmsSyncService : Service() {
                 val res = ApiClient.heartbeat(this, true)
                 when (res.code) {
                     "ADMIN_DISABLED" -> {
-                        PrefsStore.unlockByAdminOff(this, "Turned OFF by Admin. Re-enter Email & Device Key when enabled.")
+                        PrefsStore.unlockByAdminOff(this, "App Key turned OFF by Owner. Re-enter App Key when enabled.")
                         stopSelf()
                     }
                     "DEVICE_DELETED" -> {
-                        PrefsStore.markDeletedByAdmin(this, "Device was deleted by Admin. App is disabled.")
+                        PrefsStore.markDeletedByAdmin(this, "App Key deleted by Owner. App is disabled.")
                         stopSelf()
                     }
                 }
@@ -162,11 +162,11 @@ class SmsSyncService : Service() {
                         PrefsStore.markSmsSynced(this, dedupeKey)
                         PrefsStore.incrementSyncedCount(this)
                     } else if (res.code == "ADMIN_DISABLED") {
-                        PrefsStore.unlockByAdminOff(this, "Turned OFF by Admin. Re-enter Email & Device Key when enabled.")
+                        PrefsStore.unlockByAdminOff(this, "App Key turned OFF by Owner. Re-enter App Key when enabled.")
                         stopSelf()
                         break
                     } else if (res.code == "DEVICE_DELETED") {
-                        PrefsStore.markDeletedByAdmin(this, "Device was deleted by Admin. App is disabled.")
+                        PrefsStore.markDeletedByAdmin(this, "App Key deleted by Owner. App is disabled.")
                         stopSelf()
                         break
                     }

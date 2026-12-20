@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 
 export interface SmsIngestPayload {
   userId: string;
+  deviceId?: string | null;
   address: string;
   rawMessage: string;
 }
@@ -19,7 +20,7 @@ export class SmsProcessor extends WorkerHost {
   }
 
   async process(job: Job<SmsIngestPayload>): Promise<void> {
-    const { userId, address, rawMessage } = job.data;
+    const { userId, deviceId, address, rawMessage } = job.data;
     const parsed = parseMfsSms(address, rawMessage);
 
     // Double-check 5-layer anti-fake-SMS rules inside worker
@@ -30,9 +31,14 @@ export class SmsProcessor extends WorkerHost {
       return;
     }
 
-    // Deduplicate by parsedTrxId + method for this merchant
+    // Deduplicate by parsedTrxId + method (+ deviceId when scoped) for this merchant
     const exists = await this.prisma.smsLog.findFirst({
-      where: { userId, parsedTrxId: parsed.trxId, detectedMethod: parsed.detectedMethod },
+      where: {
+        userId,
+        ...(deviceId ? { deviceId } : {}),
+        parsedTrxId: parsed.trxId,
+        detectedMethod: parsed.detectedMethod,
+      },
     });
     if (exists) {
       this.logger.debug(`Duplicate SMS TrxID ${parsed.trxId} ignored for user ${userId}`);
@@ -42,6 +48,7 @@ export class SmsProcessor extends WorkerHost {
     await this.prisma.smsLog.create({
       data: {
         userId,
+        deviceId: deviceId || null,
         address: address.trim(),
         rawMessage: rawMessage.trim(),
         detectedMethod: parsed.detectedMethod,
@@ -51,6 +58,6 @@ export class SmsProcessor extends WorkerHost {
         status: 'UNMATCHED',
       },
     });
-    this.logger.log(`Ingested verified SMS for user ${userId} (method=${parsed.detectedMethod}, trx=${parsed.trxId}, amt=${parsed.amount})`);
+    this.logger.log(`Ingested verified SMS for user ${userId} (device=${deviceId || 'default'}, method=${parsed.detectedMethod}, trx=${parsed.trxId}, amt=${parsed.amount})`);
   }
 }

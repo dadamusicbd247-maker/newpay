@@ -60,9 +60,10 @@ export class AdminService {
         include: {
           user: { select: { id: true, email: true, firstName: true, lastName: true } },
           brand: { select: { name: true, domain: true } },
+          session: { select: { agentUsername: true, agentLayer: true, receiverNumber: true } },
         },
         orderBy: { createdAt: 'desc' },
-        take: 20,
+        take: 25,
       }),
     ]);
 
@@ -81,6 +82,8 @@ export class AdminService {
       allDevices.map(async (d) => ({
         id: d.id,
         name: d.name,
+        agentUsername: d.agentUsername,
+        agentLayer: d.agentLayer,
         userEmail: d.userEmail,
         deviceKey: d.deviceKey,
         status: d.status,
@@ -120,7 +123,7 @@ export class AdminService {
   }
 
   async listUsers() {
-    const [users, credRows, subCounts] = await Promise.all([
+    const [users, credRows, volAggs] = await Promise.all([
       this.prisma.user.findMany({
         where: { layer: 'OWNER' },
         include: {
@@ -145,9 +148,10 @@ export class AdminService {
         take: 200,
       }),
       this.prisma.systemOption.findMany({ where: { key: { startsWith: 'client_cred:' } } }),
-      this.prisma.user.groupBy({
-        by: ['rootOwnerId'],
-        where: { rootOwnerId: { not: null } },
+      this.prisma.transaction.groupBy({
+        by: ['userId'],
+        where: { status: 'COMPLETED' },
+        _sum: { amount: true },
         _count: true,
       }),
     ]);
@@ -156,9 +160,9 @@ export class AdminService {
     for (const r of credRows) {
       credMap.set(r.key, decryptClientPassword(r.value));
     }
-    const subCountMap = new Map<string, number>();
-    for (const row of subCounts) {
-      if (row.rootOwnerId) subCountMap.set(row.rootOwnerId, row._count);
+    const volMap = new Map<string, { volume: number; count: number }>();
+    for (const row of volAggs) {
+      volMap.set(row.userId, { volume: Number(row._sum.amount ?? 0), count: row._count });
     }
 
     return Promise.all(
@@ -171,11 +175,13 @@ export class AdminService {
             }
           }
         }
+        const vol = volMap.get(u.id) || { volume: 0, count: 0 };
         return {
           ...u,
           balance: Number(u.balance),
           onlineDevices,
-          subAccountsCount: subCountMap.get(u.id) ?? 0,
+          completedVolume: vol.volume,
+          completedCount: vol.count,
           savedPassword: credMap.get(clientCredOptionKey(u.id)) ?? null,
         };
       }),
@@ -349,19 +355,31 @@ export class AdminService {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
-    const [brands, devices, smsLogs, transactions, webhooks, totalAgg, todayAgg, subAccountsRaw] = await Promise.all([
+    const [brands, devices, smsLogs, transactions, webhooks, totalAgg, todayAgg] = await Promise.all([
       this.prisma.brand.findMany({
         where: { userId },
         include: { walletSettings: { where: { userId }, orderBy: { createdAt: 'desc' } }, _count: { select: { transactions: true } } },
         orderBy: { createdAt: 'desc' },
       }),
-      this.prisma.device.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } }),
-      this.prisma.smsLog.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 25 }),
+      this.prisma.device.findMany({
+        where: { userId },
+        include: { brand: { select: { name: true, domain: true } } },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.smsLog.findMany({
+        where: { userId },
+        include: { device: { select: { name: true, agentUsername: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 25,
+      }),
       this.prisma.transaction.findMany({
         where: { userId },
-        include: { brand: { select: { name: true } } },
+        include: {
+          brand: { select: { name: true } },
+          session: { select: { agentUsername: true, agentLayer: true, receiverNumber: true } },
+        },
         orderBy: { createdAt: 'desc' },
-        take: 30,
+        take: 40,
       }),
       this.prisma.webhookDelivery.findMany({
         where: { session: { userId } },
@@ -370,58 +388,34 @@ export class AdminService {
       }),
       this.prisma.transaction.aggregate({ where: { userId, status: 'COMPLETED' }, _sum: { amount: true }, _count: true }),
       this.prisma.transaction.aggregate({ where: { userId, status: 'COMPLETED', createdAt: { gte: startOfToday } }, _sum: { amount: true }, _count: true }),
-      this.prisma.user.findMany({
-        where: { rootOwnerId: userId },
-        include: {
-          parent: { select: { email: true, firstName: true, layer: true, agentCode: true } },
-          devices: { select: { id: true, status: true, lastSeenAt: true } },
-          walletSettings: { select: { id: true, gatewayCode: true, accountType: true, accountValue: true, isActive: true } },
-          _count: { select: { children: true, walletSettings: true, devices: true, transactions: true } },
-        },
-        orderBy: [{ layer: 'asc' }, { createdAt: 'desc' }],
-      }),
     ]);
 
-    const subIds = subAccountsRaw.map((s) => s.id);
-    const subTxAggs = subIds.length
-      ? await this.prisma.transaction.groupBy({
-          by: ['userId'],
-          where: { userId: { in: subIds }, status: 'COMPLETED' },
+    const deviceIds = devices.map((d) => d.id);
+    const devTxAggs = deviceIds.length
+      ? await this.prisma.paymentSession.groupBy({
+          by: ['deviceId'],
+          where: { deviceId: { in: deviceIds }, status: 'COMPLETED' },
           _sum: { amount: true },
           _count: true,
         })
       : [];
-    const subTxMap = new Map<string, { volume: number; count: number }>();
-    for (const a of subTxAggs) {
-      subTxMap.set(a.userId, { volume: Number(a._sum.amount ?? 0), count: a._count });
+    const devTxMap = new Map<string, { volume: number; count: number }>();
+    for (const a of devTxAggs) {
+      if (a.deviceId) {
+        devTxMap.set(a.deviceId, { volume: Number(a._sum.amount ?? 0), count: a._count });
+      }
     }
 
-    const subAccounts = await Promise.all(
-      subAccountsRaw.map(async ({ passwordHash: _p, devices: sDevs, ...s }) => {
-        let onlineDevices = 0;
-        if (s.status === 'ACTIVE' && user.status === 'ACTIVE') {
-          for (const d of sDevs) {
-            if (d.status === 'ACTIVE' && (await this.isDeviceOnline(d.id, d.lastSeenAt))) {
-              onlineDevices++;
-            }
-          }
-        }
-        const tx = subTxMap.get(s.id) || { volume: 0, count: 0 };
+    const enrichedDevices = await Promise.all(
+      devices.map(async (d) => {
+        const agg = devTxMap.get(d.id) || { volume: 0, count: 0 };
         return {
-          ...s,
-          balance: Number(s.balance),
-          onlineDevices,
-          completedVolume: tx.volume,
-          completedCount: tx.count,
+          ...d,
+          completedVolume: agg.volume,
+          completedCount: agg.count,
+          isOnline: d.status === 'ACTIVE' && user.status === 'ACTIVE' && (await this.isDeviceOnline(d.id, d.lastSeenAt)),
         };
       }),
-    );
-
-    const enrichedDevices = await Promise.all(
-      devices.map(async (d) => ({
-        ...d,
-        isOnline: d.status === 'ACTIVE' && user.status === 'ACTIVE' && (await this.isDeviceOnline(d.id, d.lastSeenAt)),
-      })),
     );
 
     const { passwordHash: _pw, ...safeUser } = user;
@@ -435,7 +429,6 @@ export class AdminService {
       },
       brands,
       devices: enrichedDevices,
-      subAccounts,
       smsLogs: smsLogs.map((s) => ({ ...s, parsedAmount: s.parsedAmount !== null ? Number(s.parsedAmount) : null })),
       transactions: transactions.map((t) => ({ ...t, amount: Number(t.amount) })),
       webhooks,

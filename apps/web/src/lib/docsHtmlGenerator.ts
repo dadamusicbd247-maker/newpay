@@ -340,8 +340,9 @@ export function generateStandaloneDocsHtml(opts: DocsGeneratorOptions): string {
       <a href="#create">3. Create Payment</a>
       <a href="#verify">4. Verify Payment</a>
       <a href="#webhooks">5. Webhooks & HMAC</a>
-      <a href="#methods">6. Methods & Errors</a>
-      <a href="#android">7. Android SMS Sync</a>
+      <a href="#agent-keys">6. Downline App-Key API</a>
+      <a href="#methods">7. Methods & Errors</a>
+      <a href="#android">8. Android SMS Sync</a>
     </nav>
   </aside>
   <main class="main">
@@ -387,7 +388,9 @@ export function generateStandaloneDocsHtml(opts: DocsGeneratorOptions): string {
           <tr><td><code>cus_name</code></td><td>string</td><td>Optional</td><td>Customer full name shown on checkout receipt.</td></tr>
           <tr><td><code>cus_email</code></td><td>string</td><td>Optional</td><td>Customer email address.</td></tr>
           <tr><td><code>method</code></td><td>string</td><td>Optional</td><td>Lock checkout to a single method (<code>bkash</code>, <code>nagad</code>, <code>rocket</code>, <code>upay</code>).</td></tr>
-          <tr><td><code>agent_code</code></td><td>string</td><td>Optional</td><td>Route deposit to a specific Admin / Super Agent / Master Agent layer under your website (uses that agent&apos;s own numbers &amp; Android SMS phone from your same VPS IP).</td></tr>
+          <tr><td><code>app_key</code></td><td>string</td><td>Downline Agent</td><td>Agent&apos;s unique <code>app_key</code> generated via <code>POST /api/agent-key/create</code>. Matches TrxID strictly against that agent&apos;s connected Android phone!</td></tr>
+          <tr><td><code>receiver_number</code></td><td>string</td><td>Downline Agent</td><td>Agent&apos;s bKash/Nagad/Rocket/Upay number configured in their own panel on your website.</td></tr>
+          <tr><td><code>account_type</code></td><td>string</td><td>Optional</td><td><code>personal</code> (default), <code>agent</code>, or <code>merchant</code>.</td></tr>
           <tr><td><code>metadata</code></td><td>object</td><td>Optional</td><td>Custom JSON object (e.g. <code>{"order_id":"ORD-1001"}</code>) returned in <code>/verify</code>.</td></tr>
         </tbody>
       </table>
@@ -449,8 +452,37 @@ Body:
       ${langTabsBlock('webhook', s.webhook)}
     </section>
 
+    <section id="agent-keys">
+      <h2>6. iGaming Downline App-Key API <span class="pill pill-sec">1 Domain · 1 VPS · Owner-Only</span></h2>
+      <p>For multi-layer websites (<strong>Owner → Admin → Super Agent → Master Agent</strong>) running on a single domain &amp; VPS: only your site&apos;s <strong>Owner</strong> role generates and toggles each downline agent&apos;s <code>app_key</code> via API. Downline agents never log into BijliPay — they save their own bKash/Nagad/Rocket numbers + the Owner&apos;s <code>app_key</code> inside their panel on your website, and paste ONLY that <code>app_key</code> into <code>bijlipay-sms.apk</code>.</p>
+      <table>
+        <thead><tr><th>Endpoint</th><th>Request Body</th><th>Purpose (Owner-Role Only)</th></tr></thead>
+        <tbody>
+          <tr><td><code>POST /api/agent-key/create</code></td><td><code>{"agent_username":"master_rahim","layer":"MASTER_AGENT"}</code></td><td>Creates (or returns existing) unique <code>app_key</code> (<code>bp_app_...</code>) for that downline agent.</td></tr>
+          <tr><td><code>POST /api/agent-key/toggle</code></td><td><code>{"agent_username":"master_rahim","active":false}</code></td><td>Immediately turns OFF or ON the agent&apos;s Android SMS phone and player deposits.</td></tr>
+          <tr><td><code>POST /api/agent-key/list</code></td><td><code>{}</code></td><td>Returns all agent App Keys, live online status, and completed deposit volume.</td></tr>
+        </tbody>
+      </table>
+      <h3>Create Deposit for a Downline Agent&apos;s Player</h3>
+      <div class="code-box"><div class="code-panel active"><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code>POST ${escapeHtml(api)}/api/payment/create
+Headers: API-KEY + X-SECRET-KEY (from your single whitelisted VPS IP)
+
+{
+  "amount": 500,
+  "method": "bkash",
+  "app_key": "bp_app_7a9f2c...",
+  "receiver_number": "01711223344",
+  "account_type": "personal",
+  "cus_name": "Player01",
+  "cus_email": "player01@yoursite.com",
+  "success_url": "https://yoursite.com/deposit/success",
+  "cancel_url": "https://yoursite.com/deposit/cancel",
+  "webhook_url": "https://yoursite.com/api/bijlipay/webhook"
+}</code></pre></div></div>
+    </section>
+
     <section id="methods">
-      <h2>6. Supported Payment Methods &amp; HTTP Status Codes</h2>
+      <h2>7. Supported Payment Methods &amp; HTTP Status Codes</h2>
       <table>
         <thead><tr><th>Code</th><th>Method</th><th>Verification Mode</th></tr></thead>
         <tbody>
@@ -471,11 +503,11 @@ Body:
     </section>
 
     <section id="android">
-      <h2>7. Android SMS Sync Endpoints (Internal App Reference)</h2>
-      <p>The official <strong>BijliPay SMS Android App</strong> connects using your Client Email and Device Key:</p>
+      <h2>8. Android SMS Sync App (1-Field App Key)</h2>
+      <p>Download the official <strong>BijliPay SMS Android App</strong> from <code>${escapeHtml(checkout.replace(/\/pay$/, ''))}/bijlipay-sms.apk</code>. Agents paste ONLY their <code>app_key</code> (no email needed) and tap Connect:</p>
       <ul>
-        <li><code>POST ${escapeHtml(api)}/api/device-connect</code> — body: <code>{ "user_email", "device_key" }</code></li>
-        <li><code>POST ${escapeHtml(api)}/api/add-data</code> — body: <code>{ "user_email", "device_key", "address", "message" }</code></li>
+        <li><code>POST ${escapeHtml(api)}/api/device-connect</code> — body: <code>{ "app_key" }</code> (also accepts <code>{ "user_email", "device_key" }</code>)</li>
+        <li><code>POST ${escapeHtml(api)}/api/add-data</code> — body: <code>{ "app_key", "address", "message" }</code></li>
       </ul>
     </section>
   </main>

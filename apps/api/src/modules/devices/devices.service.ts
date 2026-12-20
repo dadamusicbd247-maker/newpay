@@ -35,21 +35,60 @@ export class DevicesService {
   }
 
   async listDevices(userId: string) {
-    const rows = await this.prisma.device.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } });
+    const rows = await this.prisma.device.findMany({
+      where: { userId },
+      include: { brand: { select: { id: true, name: true, domain: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const deviceIds = rows.map((d) => d.id);
+    const txRows = deviceIds.length
+      ? await this.prisma.paymentSession.groupBy({
+          by: ['deviceId'],
+          where: { deviceId: { in: deviceIds }, status: 'COMPLETED' },
+          _sum: { amount: true },
+          _count: true,
+        })
+      : [];
+    const txMap = new Map<string, { count: number; volume: number }>();
+    for (const r of txRows) {
+      if (r.deviceId) {
+        txMap.set(r.deviceId, { count: r._count, volume: Number(r._sum.amount ?? 0) });
+      }
+    }
+
     return Promise.all(
-      rows.map(async (d) => ({
-        ...d,
-        isOnline: d.status === 'ACTIVE' && (await this.isDeviceOnline(d.id, d.lastSeenAt)),
-      })),
+      rows.map(async (d) => {
+        const agg = txMap.get(d.id) || { count: 0, volume: 0 };
+        return {
+          ...d,
+          completedCount: agg.count,
+          completedVolume: agg.volume,
+          isOnline: d.status === 'ACTIVE' && (await this.isDeviceOnline(d.id, d.lastSeenAt)),
+        };
+      }),
     );
   }
 
   async createDevice(userId: string, userEmail: string, name: string) {
-    const deviceKey = 'dev_' + crypto.randomBytes(16).toString('hex');
+    const deviceKey = 'bp_app_' + crypto.randomBytes(14).toString('hex');
     const created = await this.prisma.device.create({
       data: { userId, userEmail: userEmail.trim().toLowerCase(), name: name.trim(), deviceKey },
     });
-    return { ...created, isOnline: false };
+    return { ...created, completedCount: 0, completedVolume: 0, isOnline: false };
+  }
+
+  async toggleDevice(userId: string, deviceId: string) {
+    const dev = await this.prisma.device.findFirst({ where: { id: deviceId, userId } });
+    if (!dev) throw new NotFoundException('Device not found');
+    const nextStatus = dev.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    if (nextStatus !== 'ACTIVE') {
+      await this.setDeviceOffline(deviceId);
+    }
+    return this.prisma.device.update({
+      where: { id: deviceId },
+      data: { status: nextStatus },
+    });
   }
 
   async deleteDevice(userId: string, deviceId: string) {
@@ -60,24 +99,30 @@ export class DevicesService {
     return { deleted: true };
   }
 
-  /** Hassle-free Android app handshake: only Merchant Email + Device Key required */
-  async connectDevice(userEmail: string, deviceKey: string, deviceIp?: string) {
-    const cleanEmail = String(userEmail || '').trim().toLowerCase();
+  private async findDeviceByKey(deviceKey: string, userEmail?: string) {
     const cleanKey = String(deviceKey || '').trim();
-    if (!cleanEmail || !cleanKey) {
-      return { status: '0', code: 'INVALID_INPUT', message: 'Merchant Email and Device Key are required' };
-    }
-
-    const device = await this.prisma.device.findFirst({
+    const cleanEmail = String(userEmail || '').trim().toLowerCase();
+    if (!cleanKey) return null;
+    return this.prisma.device.findFirst({
       where: {
         deviceKey: cleanKey,
-        userEmail: { equals: cleanEmail, mode: 'insensitive' },
+        ...(cleanEmail ? { userEmail: { equals: cleanEmail, mode: 'insensitive' } } : {}),
       },
       include: { user: { select: { status: true } } },
     });
+  }
+
+  /** Hassle-free Android app handshake: works with ONLY App Key (1-field v2.2+) OR Email + Device Key (v2.1) */
+  async connectDevice(userEmail: string, deviceKey: string, deviceIp?: string) {
+    const cleanKey = String(deviceKey || '').trim();
+    if (!cleanKey) {
+      return { status: '0', code: 'INVALID_INPUT', message: 'App Key is required' };
+    }
+
+    const device = await this.findDeviceByKey(cleanKey, userEmail);
 
     if (!device) {
-      return { status: '0', code: 'DEVICE_DELETED', message: 'Invalid or deleted device credentials' };
+      return { status: '0', code: 'DEVICE_DELETED', message: 'Invalid or deleted App Key' };
     }
 
     if (device.status !== 'ACTIVE' || device.user.status !== 'ACTIVE' || !(await isUserChainActive(this.prisma, device.userId))) {
@@ -85,7 +130,7 @@ export class DevicesService {
       return {
         status: '0',
         code: 'ADMIN_DISABLED',
-        message: 'Device or parent account is turned OFF. Contact Owner or re-connect when enabled.',
+        message: 'App Key is turned OFF by Owner.',
       };
     }
 
@@ -103,68 +148,64 @@ export class DevicesService {
       DEVICE_ONLINE_TTL_SEC,
     );
 
+    const displayName = device.agentUsername
+      ? `${device.agentUsername}${device.agentLayer ? ` (${device.agentLayer})` : ''}`
+      : device.name;
+
     return {
       status: '1',
       code: 'CONNECTED',
-      deviceName: device.name,
+      deviceName: displayName,
       deviceId: device.id,
+      agentUsername: device.agentUsername || null,
+      agentLayer: device.agentLayer || null,
       message: device.userId,
     };
   }
 
   /** Android app VPN OFF button: mark device immediately OFFLINE */
   async disconnectDevice(userEmail: string, deviceKey: string) {
-    const cleanEmail = String(userEmail || '').trim().toLowerCase();
     const cleanKey = String(deviceKey || '').trim();
-    if (!cleanEmail || !cleanKey) {
-      return { status: '0', code: 'INVALID_INPUT', message: 'Missing credentials' };
+    if (!cleanKey) {
+      return { status: '0', code: 'INVALID_INPUT', message: 'Missing App Key' };
     }
 
-    const device = await this.prisma.device.findFirst({
-      where: {
-        deviceKey: cleanKey,
-        userEmail: { equals: cleanEmail, mode: 'insensitive' },
-      },
-      include: { user: { select: { status: true } } },
-    });
+    const device = await this.findDeviceByKey(cleanKey, userEmail);
 
     if (!device) {
-      return { status: '0', code: 'DEVICE_DELETED', message: 'Device was deleted by admin' };
+      return { status: '0', code: 'DEVICE_DELETED', message: 'App Key was deleted by Owner' };
     }
 
     await this.setDeviceOffline(device.id);
 
     if (device.status !== 'ACTIVE' || device.user.status !== 'ACTIVE') {
-      return { status: '0', code: 'ADMIN_DISABLED', message: 'Device turned OFF by admin' };
+      return { status: '0', code: 'ADMIN_DISABLED', message: 'App Key turned OFF by Owner' };
     }
 
     return { status: '1', code: 'DISCONNECTED', message: 'Device disconnected' };
   }
 
-  /** Periodic heartbeat from Android app to refresh ONLINE status and detect Admin OFF/DELETE */
+  /** Periodic heartbeat from Android app to refresh ONLINE status and detect Owner OFF/DELETE */
   async heartbeatDevice(userEmail: string, deviceKey: string, deviceIp?: string, isConnected?: boolean) {
-    const cleanEmail = String(userEmail || '').trim().toLowerCase();
     const cleanKey = String(deviceKey || '').trim();
-    if (!cleanEmail || !cleanKey) {
-      return { status: '0', code: 'INVALID_INPUT', message: 'Missing credentials' };
+    if (!cleanKey) {
+      return { status: '0', code: 'INVALID_INPUT', message: 'Missing App Key' };
     }
 
-    const device = await this.prisma.device.findFirst({
-      where: {
-        deviceKey: cleanKey,
-        userEmail: { equals: cleanEmail, mode: 'insensitive' },
-      },
-      include: { user: { select: { status: true } } },
-    });
+    const device = await this.findDeviceByKey(cleanKey, userEmail);
 
     if (!device) {
-      return { status: '0', code: 'DEVICE_DELETED', message: 'Device was deleted by admin' };
+      return { status: '0', code: 'DEVICE_DELETED', message: 'App Key was deleted by Owner' };
     }
 
     if (device.status !== 'ACTIVE' || device.user.status !== 'ACTIVE' || !(await isUserChainActive(this.prisma, device.userId))) {
       await this.setDeviceOffline(device.id);
-      return { status: '0', code: 'ADMIN_DISABLED', message: 'Device or parent account turned OFF' };
+      return { status: '0', code: 'ADMIN_DISABLED', message: 'App Key turned OFF by Owner' };
     }
+
+    const displayName = device.agentUsername
+      ? `${device.agentUsername}${device.agentLayer ? ` (${device.agentLayer})` : ''}`
+      : device.name;
 
     if (isConnected) {
       const now = new Date();
@@ -177,18 +218,18 @@ export class DevicesService {
         { online: true, lastPingAt: now.toISOString(), deviceIp: deviceIp || null },
         DEVICE_ONLINE_TTL_SEC,
       );
-      return { status: '1', code: 'CONNECTED', deviceName: device.name, message: 'Online' };
+      return { status: '1', code: 'CONNECTED', deviceName: displayName, message: 'Online' };
     }
 
     await this.setDeviceOffline(device.id);
-    return { status: '1', code: 'DISCONNECTED', deviceName: device.name, message: 'Offline' };
+    return { status: '1', code: 'DISCONNECTED', deviceName: displayName, message: 'Offline' };
   }
 
-  /** Android SMS ingest: POST /api/add-data (5-Layer Anti-Fake-SMS Shield) */
+  /** Android SMS ingest: POST /api/add-data (5-Layer Anti-Fake-SMS Shield + per-device isolation) */
   async ingestFromDevice(userEmail: string, deviceKey: string, deviceIp: string, address: string, message: string) {
     const conn = await this.connectDevice(userEmail, deviceKey, deviceIp);
     if (conn.status !== '1' || !message) {
-      return { status: '0', code: conn.code || 'FAILED', message: conn.message || 'Failed to connect or invalid device' };
+      return { status: '0', code: conn.code || 'FAILED', message: conn.message || 'Failed to connect or invalid App Key' };
     }
 
     const parsed = parseMfsSms(address, message);
@@ -204,7 +245,7 @@ export class DevicesService {
 
     await this.smsQueue.add(
       'ingest-sms',
-      { userId: conn.message, address: address.trim(), rawMessage: message.trim() },
+      { userId: conn.message, deviceId: conn.deviceId, address: address.trim(), rawMessage: message.trim() },
       { attempts: 3, backoff: { type: 'exponential', delay: 2000 }, removeOnComplete: true },
     );
 
@@ -214,6 +255,7 @@ export class DevicesService {
   async listSmsLogs(userId: string) {
     return this.prisma.smsLog.findMany({
       where: { userId },
+      include: { device: { select: { name: true, agentUsername: true, agentLayer: true } } },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });

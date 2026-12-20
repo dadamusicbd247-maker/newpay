@@ -10,12 +10,12 @@ import {
   Eye,
   EyeOff,
   ExternalLink,
-  Layers,
   LayoutDashboard,
   Lock,
   LogOut,
   Menu,
   Plus,
+  Power,
   RefreshCw,
   Send,
   ShieldCheck,
@@ -31,9 +31,8 @@ import {
 import { apiFetch, clearToken, getToken } from '@/lib/api';
 import ApiDocsPanel from '@/components/ApiDocsPanel';
 import { BrandLogo, useSiteBranding } from '@/components/BrandLogo';
-import LayerManagerPanel, { SubLayerData } from '@/components/LayerManagerPanel';
 
-type Tab = 'overview' | 'brands' | 'layers' | 'wallets' | 'devices' | 'transactions' | 'docs' | 'security';
+type Tab = 'overview' | 'brands' | 'wallets' | 'devices' | 'transactions' | 'docs' | 'security';
 
 function timeAgo(iso?: string | null): string {
   if (!iso) return 'Never';
@@ -55,7 +54,6 @@ export default function ClientDashboardPage() {
 
   const [dash, setDash] = useState<any>(null);
   const [brands, setBrands] = useState<any[]>([]);
-  const [layerData, setLayerData] = useState<SubLayerData | null>(null);
   const [devices, setDevices] = useState<any[]>([]);
   const [smsLogs, setSmsLogs] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -76,10 +74,9 @@ export default function ClientDashboardPage() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [d, b, lyr, dev, sms, tx, bp] = await Promise.all([
+      const [d, b, dev, sms, tx, bp] = await Promise.all([
         apiFetch('/merchant/dashboard', { authRole: 'merchant' }),
         apiFetch('/merchant/brands', { authRole: 'merchant' }),
-        apiFetch<SubLayerData>('/merchant/layers', { authRole: 'merchant' }).catch(() => null),
         apiFetch('/merchant/devices', { authRole: 'merchant' }),
         apiFetch('/merchant/sms-logs', { authRole: 'merchant' }),
         apiFetch('/merchant/transactions', { authRole: 'merchant' }),
@@ -87,7 +84,6 @@ export default function ClientDashboardPage() {
       ]);
       setDash(d);
       setBrands(b);
-      setLayerData(lyr);
       setDevices(dev);
       setSmsLogs(sms);
       setTransactions(tx);
@@ -157,26 +153,13 @@ export default function ClientDashboardPage() {
     return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-semibold text-slate-500">Loading Client Portal...</div>;
   }
 
-  const userLayer: string = dash.user.layer || 'OWNER';
-  const isWebsiteOwner = userLayer === 'OWNER';
-  const canCreateSubLayer = Boolean(dash.user.nextChildLayer);
-  const subLayerNavLabel =
-    dash.user.nextChildLayer === 'ADMIN'
-      ? 'Admins'
-      : dash.user.nextChildLayer === 'SUPER_AGENT'
-        ? 'Super Agents'
-        : dash.user.nextChildLayer === 'MASTER_AGENT'
-          ? 'Master Agents'
-          : 'Sub-Layers';
-
   const navItems: { id: Tab; label: string; icon: any; count?: number }[] = [
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-    ...(isWebsiteOwner ? [{ id: 'brands' as Tab, label: 'Brands & Security', icon: Store, count: brands.length }] : []),
-    ...(canCreateSubLayer ? [{ id: 'layers' as Tab, label: subLayerNavLabel, icon: Layers, count: layerData?.directChildren?.length ?? dash.stats?.directChildCount ?? 0 }] : []),
+    { id: 'brands', label: 'Brands & Security', icon: Store, count: brands.length },
     { id: 'wallets', label: 'Payment Numbers', icon: Wallet },
-    { id: 'devices', label: 'Android SMS', icon: Smartphone, count: devices.length },
+    { id: 'devices', label: 'Agent Keys & SMS', icon: Smartphone, count: devices.length },
     { id: 'transactions', label: 'Transactions', icon: Zap, count: transactions.length },
-    ...(isWebsiteOwner ? [{ id: 'docs' as Tab, label: 'API Docs', icon: BookOpen }] : []),
+    { id: 'docs', label: 'API Docs', icon: BookOpen },
     { id: 'security', label: 'Password', icon: Lock },
   ];
 
@@ -239,7 +222,7 @@ export default function ClientDashboardPage() {
           <BrandLogo size="sm" />
           <div className="min-w-0">
             <div className="font-black text-base leading-none text-slate-900">{branding.brandName}</div>
-            <div className="mt-0.5 truncate text-[11px] font-semibold text-blue-600">{dash.user.layerLabel || 'Client Portal'}</div>
+            <div className="mt-0.5 truncate text-[11px] font-semibold text-blue-600">Client Portal</div>
           </div>
         </div>
         <nav className="flex-1 overflow-y-auto p-4 space-y-1">
@@ -281,20 +264,6 @@ export default function ClientDashboardPage() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-black text-slate-900">{activeNav?.label || 'Dashboard'}</span>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 px-2 py-0.5 text-[10px] font-bold text-blue-700">
-                        {dash.user.layerLabel || 'Website Owner'}
-                      </span>
-                      {dash.user.agentCode && (
-                        <button
-                          type="button"
-                          onClick={() => copy(dash.user.agentCode, 'my-agent-code')}
-                          className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 font-mono text-[10px] font-bold text-slate-700 hover:bg-slate-200"
-                          title="Copy your Agent Code"
-                        >
-                          Code: {dash.user.agentCode}
-                          {copiedId === 'my-agent-code' ? <Check className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
-                        </button>
-                      )}
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                         <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Active
                       </span>
@@ -313,18 +282,16 @@ export default function ClientDashboardPage() {
             >
               <Download className="h-3.5 w-3.5 text-blue-600" /> SMS App
             </a>
-            {isWebsiteOwner && (
-              <button
-                onClick={() => setTab('docs')}
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
-                  tab === 'docs'
-                    ? 'border-blue-600 bg-blue-600 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                }`}
-              >
-                <BookOpen className="h-3.5 w-3.5" /> API Docs
-              </button>
-            )}
+            <button
+              onClick={() => setTab('docs')}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                tab === 'docs'
+                  ? 'border-blue-600 bg-blue-600 text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5" /> API Docs
+            </button>
             <button
               onClick={() => loadAll()}
               title="Refresh data"
@@ -665,14 +632,14 @@ export default function ClientDashboardPage() {
           </div>
         )}
 
-        {/* ANDROID SMS & DEVICES */}
+        {/* ANDROID SMS & AGENT APP KEYS */}
         {tab === 'devices' && (
           <div className="grid gap-5 lg:grid-cols-2">
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-200 bg-cyan-50 p-4">
                 <div>
-                  <h3 className="text-sm font-black text-slate-900">BijliPay Android SMS App</h3>
-                  <p className="text-xs text-slate-600">Install on your phone for automatic bKash/Nagad/Rocket SMS verification.</p>
+                  <h3 className="text-sm font-black text-slate-900">BijliPay Android SMS App (1-Field App Key)</h3>
+                  <p className="text-xs text-slate-600">Agents install this APK and paste ONLY their App Key — auto-synced from your site via API.</p>
                 </div>
                 <a href="/bijlipay-sms.apk" download="bijlipay-sms.apk" className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800">
                   <Smartphone className="h-4 w-4" /> Download APK
@@ -685,52 +652,71 @@ export default function ClientDashboardPage() {
                   runAction(async () => {
                     await apiFetch('/merchant/devices', { method: 'POST', authRole: 'merchant', body: JSON.stringify({ name: deviceName }) });
                     setDeviceName('');
-                  }, 'Device key created!');
+                  }, 'App Key created!');
                 }}
                 className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3"
               >
-                <h3 className="text-sm font-bold">Register Android Phone</h3>
+                <h3 className="text-sm font-bold">Add Owner Direct Phone (Optional)</h3>
+                <p className="text-[11px] text-slate-500">Agent App Keys created from your website API appear below automatically with live volume &amp; ON/OFF control.</p>
                 <div className="flex gap-2">
-                  <input required placeholder="Phone Name (e.g. Tecno / Samsung)" value={deviceName} onChange={(e) => setDeviceName(e.target.value)} className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
+                  <input required placeholder="Phone Name (e.g. Owner Phone / Tecno)" value={deviceName} onChange={(e) => setDeviceName(e.target.value)} className="flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm" />
                   <button className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white">Add</button>
                 </div>
               </form>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2.5">
-                <h4 className="text-xs font-bold uppercase text-slate-500">Connected Devices</h4>
-                {devices.map((d) => (
-                  <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-xs border border-slate-100">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-slate-900">{d.name}</span>
-                        {d.status !== 'ACTIVE' ? (
-                          <span className="rounded-full bg-red-100 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-red-700">Turned OFF by Admin</span>
-                        ) : d.isOnline ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> Connected (Online)
-                          </span>
-                        ) : (
-                          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">Disconnected (Offline)</span>
-                        )}
+                <h4 className="text-xs font-bold uppercase text-slate-500">Connected Phones &amp; Agent App Keys ({devices.length})</h4>
+                {devices.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-slate-400">No devices or Agent App Keys yet.</p>
+                ) : (
+                  devices.map((d) => (
+                    <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3 text-xs border border-slate-100">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-slate-900">{d.agentUsername || d.name}</span>
+                          {d.agentLayer && (
+                            <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                              {d.agentLayer}
+                            </span>
+                          )}
+                          {d.status !== 'ACTIVE' ? (
+                            <span className="rounded-full bg-red-100 border border-red-200 px-2 py-0.5 text-[10px] font-bold text-red-700">Turned OFF</span>
+                          ) : d.isOnline ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" /> Online
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">Offline</span>
+                          )}
+                        </div>
+                        <div className="mt-1 font-mono text-slate-600 break-all">{d.deviceKey}</div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+                          <span className="font-bold text-emerald-700">৳{(d.completedVolume || 0).toLocaleString()}</span>
+                          <span>({d.completedCount || 0} completed)</span>
+                          <span>· Last ping: <b className={d.isOnline ? 'text-emerald-600' : 'text-slate-600'}>{timeAgo(d.lastSeenAt)}</b></span>
+                        </div>
                       </div>
-                      <div className="mt-1 font-mono text-slate-600 break-all">{d.deviceKey}</div>
-                      <div className="text-[11px] text-slate-400">
-                        Email: {d.userEmail} · Last ping: <b className={d.isOnline ? 'text-emerald-600' : 'text-slate-600'}>{timeAgo(d.lastSeenAt)}</b>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          onClick={() => runAction(() => apiFetch(`/merchant/devices/${d.id}/toggle`, { method: 'POST', authRole: 'merchant' }), d.status === 'ACTIVE' ? 'App Key turned OFF!' : 'App Key turned ON!')}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 font-bold ${
+                            d.status === 'ACTIVE'
+                              ? 'bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100'
+                              : 'bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                          }`}
+                        >
+                          <Power className="h-3.5 w-3.5" /> {d.status === 'ACTIVE' ? 'Turn OFF' : 'Turn ON'}
+                        </button>
+                        <button onClick={() => copy(d.deviceKey, d.id)} className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 font-bold text-white hover:bg-slate-800">
+                          {copiedId === d.id ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />} Copy App Key
+                        </button>
+                        <button onClick={() => runAction(() => apiFetch(`/merchant/devices/${d.id}`, { method: 'DELETE', authRole: 'merchant' }), 'Device removed.')} className="rounded-lg border border-red-200 p-1.5 text-red-500">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button onClick={() => copy(d.userEmail, `email-${d.id}`)} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-bold text-slate-800 hover:bg-slate-100">
-                        {copiedId === `email-${d.id}` ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />} Copy Email
-                      </button>
-                      <button onClick={() => copy(d.deviceKey, d.id)} className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1.5 font-bold text-white hover:bg-slate-800">
-                        {copiedId === d.id ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />} Copy Key
-                      </button>
-                      <button onClick={() => runAction(() => apiFetch(`/merchant/devices/${d.id}`, { method: 'DELETE', authRole: 'merchant' }), 'Device removed.')} className="rounded-lg border border-red-200 p-1.5 text-red-500">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </div>
 
@@ -753,6 +739,11 @@ export default function ClientDashboardPage() {
                         <span className="uppercase">{s.detectedMethod || s.address} · {s.parsedTrxId || '-'} · ৳{s.parsedAmount ?? '?'}</span>
                         <span className={s.status === 'MATCHED' ? 'text-emerald-600' : 'text-amber-600'}>{s.status}</span>
                       </div>
+                      {s.device && (
+                        <div className="mt-0.5 text-[10px] font-semibold text-indigo-700">
+                          Phone: {s.device.agentUsername || s.device.name}{s.device.agentLayer ? ` (${s.device.agentLayer})` : ''}
+                        </div>
+                      )}
                       <p className="mt-1 text-slate-600">{s.rawMessage}</p>
                     </div>
                   ))
@@ -787,7 +778,7 @@ export default function ClientDashboardPage() {
                 <thead className="border-b border-slate-200 bg-slate-50 text-slate-500 uppercase">
                   <tr>
                     <th className="px-4 py-3">Order</th>
-                    <th className="px-4 py-3">Brand</th>
+                    <th className="px-4 py-3">Brand / Agent</th>
                     <th className="px-4 py-3">Method</th>
                     <th className="px-4 py-3">TrxID</th>
                     <th className="px-4 py-3">Amount</th>
@@ -801,7 +792,14 @@ export default function ClientDashboardPage() {
                     transactions.map((t) => (
                       <tr key={t.id}>
                         <td className="px-4 py-3 font-mono font-bold">{t.transactionId}</td>
-                        <td className="px-4 py-3">{t.brand?.name}</td>
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-900">{t.brand?.name}</div>
+                          {t.session?.agentUsername && (
+                            <div className="text-[11px] font-semibold text-indigo-700">
+                              @{t.session.agentUsername}{t.session.receiverNumber ? ` · ${t.session.receiverNumber}` : ''}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-4 py-3 uppercase font-semibold">{t.gatewayCode}</td>
                         <td className="px-4 py-3 font-mono">{t.externalTrxId || '-'}</td>
                         <td className="px-4 py-3 font-bold">৳{Number(t.amount)}</td>
@@ -819,17 +817,8 @@ export default function ClientDashboardPage() {
           </div>
         )}
 
-        {/* CHAIN LAYERS (OWNER -> ADMIN -> SUPER AGENT -> MASTER AGENT) */}
-        {tab === 'layers' && canCreateSubLayer && layerData && (
-          <LayerManagerPanel
-            data={layerData}
-            onRefresh={loadAll}
-            onNotice={setNotice}
-          />
-        )}
-
-        {/* LIVE API DOCS (Website Owner Only) */}
-        {tab === 'docs' && isWebsiteOwner && <ApiDocsPanel brands={brands} mode="client" />}
+        {/* LIVE API DOCS */}
+        {tab === 'docs' && <ApiDocsPanel brands={brands} mode="client" />}
 
         {/* CHANGE PASSWORD */}
         {tab === 'security' && (
@@ -856,16 +845,11 @@ export default function ClientDashboardPage() {
       <nav className="fixed bottom-0 inset-x-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white py-2 lg:hidden">
         {([
           ['overview', 'Home', LayoutDashboard],
-          ...(isWebsiteOwner
-            ? [['brands', 'Brands', Store] as [Tab, string, any]]
-            : canCreateSubLayer
-              ? [['layers', subLayerNavLabel.split(' ')[0], Layers] as [Tab, string, any]]
-              : []),
-          ...(isWebsiteOwner && canCreateSubLayer ? [['layers', 'Admins', Layers] as [Tab, string, any]] : []),
+          ['brands', 'Brands', Store],
           ['wallets', 'Numbers', Wallet],
-          ['devices', 'SMS App', Smartphone],
+          ['devices', 'App Keys', Smartphone],
           ['transactions', 'Tx', Zap],
-        ] as [Tab, string, any][]).slice(0, 5).map(([id, label, Icon]) => (
+        ] as [Tab, string, any][]).map(([id, label, Icon]) => (
           <button
             key={id}
             onClick={() => setTab(id)}

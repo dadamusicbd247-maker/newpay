@@ -734,7 +734,14 @@ export default function OwnerPanelPage() {
                         <td className="px-3 py-3 font-mono font-bold text-blue-700">{t.transactionId}</td>
                         <td className="px-3 py-3">
                           <div className="font-semibold text-slate-900">{t.user?.email}</div>
-                          <div className="text-[11px] text-slate-500">{t.brand?.name}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {t.brand?.name}
+                            {t.session?.agentUsername ? (
+                              <span className="ml-1.5 font-semibold text-indigo-700">
+                                · @{t.session.agentUsername}{t.session.receiverNumber ? ` (${t.session.receiverNumber})` : ''}
+                              </span>
+                            ) : null}
+                          </div>
                         </td>
                         <td className="px-3 py-3 uppercase font-bold text-slate-700">{t.gatewayCode}</td>
                         <td className="px-3 py-3 font-black text-slate-900">৳{t.amount}</td>
@@ -881,13 +888,13 @@ export default function OwnerPanelPage() {
                     </div>
 
                     <div className="mt-3 grid grid-cols-5 gap-2 text-center text-[11px]">
+                      <div className="rounded-xl bg-emerald-50/70 p-2 border border-emerald-100"><div className="font-black text-emerald-700">৳{(u.completedVolume ?? 0).toLocaleString()}</div><div className="text-emerald-600">Volume</div></div>
                       <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.brands}</div><div className="text-slate-500">Brands</div></div>
-                      <div className="rounded-xl bg-indigo-50/70 p-2 border border-indigo-100"><div className="font-black text-indigo-700">{u.subAccountsCount ?? 0}</div><div className="text-indigo-600">Layers</div></div>
                       <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.walletSettings}</div><div className="text-slate-500">Numbers</div></div>
                       <div className="rounded-xl bg-slate-50 p-2 border border-slate-100">
                         <div className="font-black text-slate-900">{u._count.devices}</div>
                         <div className={`text-[10px] font-bold ${(u.onlineDevices ?? 0) > 0 ? 'text-emerald-600' : 'text-slate-500'}`}>
-                          {(u.onlineDevices ?? 0) > 0 ? `● ${u.onlineDevices} Online` : 'Devices'}
+                          {(u.onlineDevices ?? 0) > 0 ? `● ${u.onlineDevices} Online` : 'App Keys'}
                         </div>
                       </div>
                       <div className="rounded-xl bg-slate-50 p-2 border border-slate-100"><div className="font-black text-slate-900">{u._count.transactions}</div><div className="text-slate-500">Tx</div></div>
@@ -1494,63 +1501,20 @@ export default function OwnerPanelPage() {
                   })}
                 </div>
 
-                {/* Downline Chain Layers (Admin -> Super Agent -> Master Agent) */}
-                {(inspected.subAccounts || []).length > 0 && (
-                  <div className="space-y-2.5">
-                    <h4 className="flex items-center gap-2 text-xs font-bold uppercase text-indigo-700">
-                      <Users className="h-4 w-4" /> Downline Chain Layers ({inspected.subAccounts.length})
-                    </h4>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      {inspected.subAccounts.map((sa: any) => (
-                        <div key={sa.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs space-y-1.5">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="font-bold text-slate-900">{sa.firstName}</span>
-                                <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
-                                  {sa.layer.replace('_', ' ')}
-                                </span>
-                                <span className="font-mono text-[10px] font-bold text-blue-700">@{sa.agentCode}</span>
-                              </div>
-                              <div className="text-[11px] font-mono text-slate-500 truncate">{sa.email}</div>
-                              {sa.parent && (
-                                <div className="text-[10px] text-slate-400">
-                                  Parent: {sa.parent.agentCode || sa.parent.email} ({sa.parent.layer})
-                                </div>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => toggleClientStatus(sa)}
-                              className={`shrink-0 rounded-lg px-2 py-1 text-[10px] font-bold ${
-                                sa.status === 'ACTIVE'
-                                  ? 'bg-red-50 border border-red-200 text-red-700 hover:bg-red-100'
-                                  : 'bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100'
-                              }`}
-                            >
-                              {sa.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
-                            </button>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
-                            <span className="font-bold text-emerald-700">৳{(sa.completedVolume || 0).toLocaleString()}</span>
-                            <span>· {sa._count?.walletSettings ?? 0} Numbers</span>
-                            <span>· {sa.onlineDevices > 0 ? <b className="text-emerald-600">● {sa.onlineDevices} Online</b> : `${sa._count?.devices ?? 0} Devices`}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="rounded-2xl bg-slate-50 p-4 border border-slate-200 space-y-2 text-xs">
-                    <h4 className="flex items-center gap-1.5 font-bold text-slate-800"><Smartphone className="h-4 w-4 text-blue-600" /> Android Devices</h4>
+                    <h4 className="flex items-center gap-1.5 font-bold text-slate-800"><Smartphone className="h-4 w-4 text-blue-600" /> Connected Agent App Keys &amp; Accounting ({inspected.devices.length})</h4>
                     {inspected.devices.length === 0 ? <p className="text-slate-500">None</p> : inspected.devices.map((d: any) => (
                       <div key={d.id} className="rounded-lg bg-white p-2.5 border border-slate-200 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-slate-900">{d.name}</span>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-slate-900">{d.agentUsername || d.name}</span>
+                            {d.agentLayer && (
+                              <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">{d.agentLayer}</span>
+                            )}
+                          </div>
                           {d.status !== 'ACTIVE' ? (
-                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">OFF (Admin)</span>
+                            <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">Turned OFF</span>
                           ) : d.isOnline ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Online
@@ -1558,6 +1522,10 @@ export default function OwnerPanelPage() {
                           ) : (
                             <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">Offline</span>
                           )}
+                        </div>
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="font-bold text-emerald-700">৳{(d.completedVolume || 0).toLocaleString()}</span>
+                          <span className="text-slate-500">{d.completedCount || 0} completed tx</span>
                         </div>
                         <div className="font-mono text-[10px] text-slate-500 break-all">{d.deviceKey}</div>
                         <div className="flex items-center gap-1.5 pt-1">
@@ -1582,7 +1550,7 @@ export default function OwnerPanelPage() {
                       </div>
                     ))}
                   </div>
-                  <div className="rounded-2xl bg-slate-50 p-4 border border-slate-200 space-y-2 text-xs max-h-56 overflow-y-auto">
+                  <div className="rounded-2xl bg-slate-50 p-4 border border-slate-200 space-y-2 text-xs max-h-64 overflow-y-auto">
                     <h4 className="font-bold text-slate-800">Recent SMS Pool ({inspected.smsLogs.length})</h4>
                     {inspected.smsLogs.length === 0 ? <p className="text-slate-500">No SMS received</p> : inspected.smsLogs.map((s: any) => (
                       <div key={s.id} className="rounded-lg bg-white p-2 border border-slate-200">
@@ -1590,10 +1558,55 @@ export default function OwnerPanelPage() {
                           <span className="uppercase text-blue-700">{s.detectedMethod || s.address} · {s.parsedTrxId || '-'} · ৳{s.parsedAmount ?? '?'}</span>
                           <span className={s.status === 'MATCHED' ? 'text-emerald-600' : 'text-amber-600'}>{s.status}</span>
                         </div>
+                        {s.device && <div className="text-[10px] text-indigo-700">Phone: {s.device.agentUsername || s.device.name}</div>}
                       </div>
                     ))}
                   </div>
                 </div>
+
+                {/* Recent Client Transactions Ledger */}
+                {(inspected.transactions || []).length > 0 && (
+                  <div className="rounded-2xl bg-slate-50 p-4 border border-slate-200 space-y-2 text-xs">
+                    <h4 className="font-bold text-slate-800">Recent Client Transactions ({inspected.transactions.length})</h4>
+                    <div className="overflow-x-auto max-h-60 overflow-y-auto">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="border-b border-slate-200 text-slate-500 uppercase">
+                          <tr>
+                            <th className="py-1.5 pr-2">Order</th>
+                            <th className="py-1.5 pr-2">Agent / Number</th>
+                            <th className="py-1.5 pr-2">Method</th>
+                            <th className="py-1.5 pr-2">TrxID</th>
+                            <th className="py-1.5 pr-2">Amount</th>
+                            <th className="py-1.5">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200/70">
+                          {inspected.transactions.map((t: any) => (
+                            <tr key={t.id}>
+                              <td className="py-1.5 pr-2 font-mono font-bold text-slate-800">{t.transactionId}</td>
+                              <td className="py-1.5 pr-2">
+                                {t.session?.agentUsername ? (
+                                  <span className="font-semibold text-indigo-700">@{t.session.agentUsername}</span>
+                                ) : (
+                                  <span className="text-slate-500">Direct</span>
+                                )}
+                                {t.session?.receiverNumber && <span className="ml-1 font-mono text-slate-600">({t.session.receiverNumber})</span>}
+                              </td>
+                              <td className="py-1.5 pr-2 uppercase font-bold">{t.gatewayCode}</td>
+                              <td className="py-1.5 pr-2 font-mono">{t.externalTrxId || '-'}</td>
+                              <td className="py-1.5 pr-2 font-black text-slate-900">৳{t.amount}</td>
+                              <td className="py-1.5">
+                                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${t.status === 'COMPLETED' ? 'bg-emerald-100 text-emerald-700' : t.status === 'PENDING' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}`}>
+                                  {t.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
